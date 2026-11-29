@@ -118,3 +118,13 @@ def test_build_manifest_matches_the_declared_arches(app):
             f"{app}/build.yaml builds for an arch the manifest doesn't list"
         )
     assert (ROOT / app / "Dockerfile").is_file(), f"{app} has no Dockerfile"
+
+
+@pytest.mark.parametrize("app", APPS)
+def test_app_ships_a_prebuilt_ghcr_image(app):
+    """Without `image:` the Supervisor builds on the user's box, and every HA
+    backup then carries the whole image (it pushed one past the 5 GB cloud limit)."""
+    image = manifest(app).get("image")
+    assert image == f"ghcr.io/adamoberley/{{arch}}-addon-{app}", (
+        f"{app}/config.yaml image should be ghcr.io/adamoberley/{{arch}}-addon-{app}, got {image!r}"
+    )

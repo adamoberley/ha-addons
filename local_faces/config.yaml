@@ -6,7 +6,8 @@
 # HA as a sensor over MQTT; recognition, enrollment, and the log never leave the
 # box (only an optional push notification does).
 name: Local Faces
-version: "0.10.0"
+version: "0.10.1"
+image: "ghcr.io/adamoberley/{arch}-addon-local_faces"
 slug: local_faces
 description: >-
   On-device, open-source face recognition. Enroll people from a dashboard;
