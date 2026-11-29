@@ -1,0 +1,195 @@
+# Prebuilt app images on GHCR: ghcr.io/adamoberley/{arch}-addon-<slug>:<version>
+#
+# When an app's config.yaml names that `image:`, the Supervisor pulls it
+# instead of building the Dockerfile on the Home Assistant box. Installs and
+# updates are fast, and the image stays out of every Home Assistant backup (a
+# locally built app's backup carries its whole image; a pulled one only /data).
+#
+# - Pull requests: build every arch of each app the PR touches. Read-only, no push.
+# - Push to main (or a manual run on main): publish each app's current version
+#   for each arch, unless GHCR already has that exact tag. Version tags are
+#   immutable: a tag is pushed only when the registry confirms it's missing,
+#   and publish runs never overlap.
+# - Every publish run then checks each tag can be pulled WITHOUT logging in, the
+#   way the Supervisor pulls. A new GHCR package starts private; the owner must
+#   set it to Public once (Package settings -> Change visibility). Until then
+#   this check fails and names the package.
+#
+# Arch names are the Supervisor's (amd64, aarch64); 32-bit is not offered.
+name: Images
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, yaml
+
+          runners = {"amd64": "ubuntu-latest", "aarch64": "ubuntu-24.04-arm"}
+          platforms = {"amd64": "linux/amd64", "aarch64": "linux/arm64"}
+          owner = os.environ["OWNER"].lower()
+
+          changed, build_all = None, False
+          if os.environ["EVENT"] == "pull_request":
+              out = subprocess.run(
+                  ["git", "diff", "--name-only", "--no-renames", "-z",
+                   f"{os.environ['BASE_SHA']}...HEAD"],
+                  check=True, capture_output=True, text=True).stdout
+              paths = [p for p in out.split("\0") if p]
+              changed = {p.split("/", 1)[0] for p in paths}
+              # A change to this workflow rebuilds everything.
+              build_all = ".github/workflows/images.yaml" in paths
+
+          include = []
+          for cfg_path in sorted(pathlib.Path().glob("*/config.yaml")):
+              app = cfg_path.parent.name
+              if changed is not None and not build_all and app not in changed:
+                  continue
+              cfg = yaml.safe_load(cfg_path.read_text())
+              slug = cfg["slug"]
+              for arch in cfg["arch"]:
+                  if arch not in platforms:
+                      raise SystemExit(f"{app}: no runner/platform for arch {arch!r}")
+                  include.append({
+                      "app": app,
+                      "name": cfg["name"],
+                      "version": str(cfg["version"]),
+                      "arch": arch,
+                      "image": f"ghcr.io/{owner}/{arch}-addon-{slug}",
+                      "platform": platforms[arch],
+                      "runner": runners[arch],
+                  })
+          print(json.dumps(include, indent=2))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"matrix={json.dumps({'include': include})}\n")
+              fh.write(f"any={'true' if include else 'false'}\n")
+          PY
+
+  # Pull requests: prove every touched app still builds. No registry access.
+  build:
+    name: build ${{ matrix.app }} ${{ matrix.version }} (${{ matrix.arch }})
+    needs: plan
+    if: github.event_name == 'pull_request' && needs.plan.outputs.any == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.app }}
+          platforms: ${{ matrix.platform }}
+          push: false
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}-${{ matrix.arch }}
+
+  # main only: publish versions GHCR doesn't have yet.
+  publish:
+    name: publish ${{ matrix.app }} ${{ matrix.version }} (${{ matrix.arch }})
+    needs: plan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.plan.outputs.any == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    concurrency:
+      # One publisher per image+version at a time, never cancelled half-way.
+      group: publish-${{ matrix.image }}-${{ matrix.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Is this version already published?
+        id: check
+        run: |
+          set +e
+          out="$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "$IMAGE:$VERSION is already on GHCR; version tags are never rebuilt."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif printf '%s' "$out" | grep -qiE 'not found|manifest unknown|name unknown'; then
+            echo "$IMAGE:$VERSION is not on GHCR yet; publishing it."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            printf 'Could not tell whether %s:%s exists, so not pushing:\n%s\n' "$IMAGE" "$VERSION" "$out"
+            exit 1
+          fi
+
+      - name: Build and push
+        if: steps.check.outputs.publish == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.app }}
+          platforms: ${{ matrix.platform }}
+          push: true
+          provenance: false
+          tags: ${{ matrix.image }}:${{ matrix.version }}
+          labels: |
+            io.hass.type=addon
+            io.hass.name=${{ matrix.name }}
+            io.hass.version=${{ matrix.version }}
+            io.hass.arch=${{ matrix.arch }}
+            org.opencontainers.image.title=${{ matrix.name }}
+            org.opencontainers.image.version=${{ matrix.version }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}-${{ matrix.arch }}
+
+      - name: Can the Supervisor pull it without logging in?
+        run: |
+          repo="${IMAGE#ghcr.io/}"
+          token="$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))' || true)"
+          code="$(curl -s -o /dev/null -w '%{http_code}' -I \
+            -H "Authorization: Bearer ${token}" \
+            -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json" \
+            "https://ghcr.io/v2/${repo}/manifests/${VERSION}")"
+          if [ "$code" != "200" ]; then
+            pkg="${repo#*/}"
+            echo "::error title=${pkg} is not public::Anonymous pull of ${IMAGE}:${VERSION} got HTTP ${code}. The Supervisor pulls without logging in, so installs and updates fail until the package is Public: https://github.com/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${pkg}/settings -> Change visibility -> Public."
+            exit 1
+          fi
+          echo "Anyone can pull ${IMAGE}:${VERSION}."

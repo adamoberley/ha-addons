@@ -176,7 +176,7 @@ special coordinator firmware.
 - **Native to Home Assistant OS.** Sidebar ingress (authenticated by HA — no extra
   login), MQTT discovery for entities, and auto-discovery from integrations you
   already run. Everything is configured from the app UI; state lives in `/data`.
-- **Runs on a Pi.** Multi-arch images (`aarch64` / `amd64` / `armv7`).
+- **Runs on a Pi.** Multi-arch images (`aarch64` / `amd64`).
 
 ## Repo layout & development
 

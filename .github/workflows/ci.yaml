@@ -1,9 +1,9 @@
 # Lint + tests for every app in the repo.
 #
-# These apps are built by each user's own Supervisor at install time, so there
-# is no build artifact to test here - what CI can do is catch the two things
-# that actually broke releases: Python that doesn't lint/parse, and manifests,
-# READMEs and changelogs drifting out of agreement (tests/test_repo_consistency.py).
+# The images themselves are built (and on main, published to GHCR) by
+# images.yaml. This workflow catches the two things that actually broke
+# releases: Python that doesn't lint/parse, and manifests, READMEs and
+# changelogs drifting out of agreement (tests/test_repo_consistency.py).
 name: CI
 
 on:
