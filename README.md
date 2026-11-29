@@ -14,10 +14,10 @@ instead of bolting on a cloud account or a second machine.
 
 | App | What it does | Version |
 | --- | --- | --- |
-| **[REFRAMED Gallery](frame_gallery/DOCS.md)** | Curated public-domain art on a Samsung **The Frame** TV — switches daily, never repeats, show any piece by link, hide the ones you don't want | `0.8.1` |
-| **[Local Faces](local_faces/DOCS.md)** | On-device **face recognition** from your cameras — a presence sensor per person, and an ignore list for the faces that aren't people | `0.10.0` |
-| **[LedFX](ledfx/DOCS.md)** | Real-time **audio-reactive lighting** for WLED, fed by Music Assistant over Sendspin | `1.7.3` |
-| **[Hue Entertainment](hue_ent/DOCS.md)** | Stream LedFX effects to **Philips Hue Zigbee bulbs** on zigbee2mqtt at 20–25 fps — no Hue Bridge | `0.6.2` |
+| **[REFRAMED Gallery](frame_gallery/DOCS.md)** | Curated public-domain art on a Samsung **The Frame** TV — switches daily, never repeats, show any piece by link, hide the ones you don't want | `0.8.2` |
+| **[Local Faces](local_faces/DOCS.md)** | On-device **face recognition** from your cameras — a presence sensor per person, and an ignore list for the faces that aren't people | `0.10.1` |
+| **[LedFX](ledfx/DOCS.md)** | Real-time **audio-reactive lighting** for WLED, fed by Music Assistant over Sendspin | `1.7.4` |
+| **[Hue Entertainment](hue_ent/DOCS.md)** | Stream LedFX effects to **Philips Hue Zigbee bulbs** on zigbee2mqtt at 20–25 fps — no Hue Bridge | `0.6.3` |
 
 ## Install
 
@@ -205,6 +205,16 @@ pull request.
 **Releasing an app:** bump its `config.yaml` version, add the entry to both
 changelogs and the table above (the consistency tests check all three), then tag
 `<slug>-v<version>` and write the GitHub release from the app's changelog entry.
+
+**Images:** every app ships prebuilt from GHCR (`image:` in its `config.yaml`,
+`ghcr.io/adamoberley/{arch}-addon-<slug>`), so the Supervisor pulls it instead of
+building on the user's box, and Home Assistant backups don't carry the image.
+[`images.yaml`](.github/workflows/images.yaml) builds each arch on pull requests
+and, on merge to `main`, publishes `:<version>` for any version not on GHCR yet (a
+published tag is never overwritten), then checks it can be pulled anonymously. The
+store can offer a new version a few minutes before its image is published; an
+update tried in that window fails before the app is stopped, and works once the
+run is green. A brand-new app's packages start private: set each to Public once.
 
 **Why one repo (not branches per app):** this is the standard Home Assistant
 *app/add-on repository* layout — the Supervisor reads every app folder from a

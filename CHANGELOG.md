@@ -1,5 +1,29 @@
 # Changelog
 
+## REFRAMED Gallery 0.8.2 — 2026-11-28
+
+**Ships as a prebuilt image**: installs and updates download a ready-made image
+instead of building it on your Home Assistant box, and backups no longer include the
+image, only the app's own settings and data. Options and saved state carry over.
+
+## Local Faces 0.10.1 — 2026-11-28
+
+**Ships as a prebuilt image**: installs and updates download a ready-made image
+instead of building it on your Home Assistant box, and backups no longer include the
+image, only the app's own settings and data. Options and saved state carry over.
+
+## LedFX 1.7.4 — 2026-11-28
+
+**Ships as a prebuilt image**: installs and updates download a ready-made image
+instead of building it on your Home Assistant box, and backups no longer include the
+image, only the app's own settings and data. Options and saved state carry over.
+
+## Hue Entertainment 0.6.3 — 2026-11-28
+
+**Ships as a prebuilt image**: installs and updates download a ready-made image
+instead of building it on your Home Assistant box, and backups no longer include the
+image, only the app's own settings and data. Options and saved state carry over.
+
 ## REFRAMED Gallery 0.8.1 — 2026-11-28
 
 **Art reaches the TV again, and a silent TV can't freeze the app**: when the

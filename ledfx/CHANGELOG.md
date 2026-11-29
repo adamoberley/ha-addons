@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.4 — 2026-11-28
+
+- **Installs and updates now download a ready-made image** instead of building it on your
+  Home Assistant box, so they take seconds instead of minutes. Home Assistant backups
+  also get much smaller: a locally built app's backup carried its whole image, and now
+  it holds only the app's own settings and data. Nothing else changes; options and saved
+  state carry over.
+
 ## 1.7.3 — 2026-09-30
 
 - **Fixed: Sendspin connected and decoded audio, but VU Meter, Spectrum and the

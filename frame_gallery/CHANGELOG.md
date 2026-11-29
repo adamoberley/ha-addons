@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.2 — 2026-11-28
+
+- **Installs and updates now download a ready-made image** instead of building it on your
+  Home Assistant box, so they take seconds instead of minutes. Home Assistant backups
+  also get much smaller: a locally built app's backup carried its whole image, and now
+  it holds only the app's own settings and data. Nothing else changes; options and saved
+  state carry over.
+- **32-bit (armv7) is no longer offered.** Home Assistant stopped supporting 32-bit
+  systems in 2025.12, and on armv7 the image could never build: Pillow has no armv7
+  package there, so it had to be compiled, and the image has no compiler.
+
 ## 0.8.1 — 2026-11-28
 
 - **A TV that stops answering can no longer freeze the app.** A Frame pings

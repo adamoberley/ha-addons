@@ -8,7 +8,8 @@
 # daily (or on your own interval); no automation needed. Paste a reframed.gallery
 # link into the panel to show one specific piece now.
 name: REFRAMED Gallery
-version: "0.8.1"
+version: "0.8.2"
+image: "ghcr.io/adamoberley/{arch}-addon-frame_gallery"
 slug: frame_gallery
 description: >-
   Curated public-domain art on your Samsung Frame TV from reframed.gallery -
