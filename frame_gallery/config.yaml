@@ -21,7 +21,6 @@ url: https://github.com/adamoberley/ha-addons/tree/main/frame_gallery
 arch:
   - aarch64
   - amd64
-  - armv7
 
 init: false
 startup: services
