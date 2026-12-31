@@ -168,8 +168,12 @@ exposes these over MQTT discovery:
 - **Current Art** sensor — the title, with `artist`, `year`, `medium`,
   `movement`, `description`, `collection`, `matte`, `credit`, and `source`
   attributes (great for a dashboard card or TTS).
+- **Current Art image** — the piece as it is on the TV, at dashboard size
+  (1280 pixels wide), for a picture card.
 - **Next** button — change to a fresh piece now.
-- **Collection** select — switch collection (incl. `seasonal` / `weather`) live.
+- **Collection** select — switch live between `seasonal`, `weather`, `all` and
+  reframed.gallery's collections (except `unveiled`, its nudes, which you can still
+  type into the app's Collection option). Your keyword filter applies to all of them.
 - **Matte** select — switch the TV-rendered matte live (`off` = no TV matte).
 - **Show link** text — set a reframed.gallery artwork URL to put that exact piece
   on the TV now.

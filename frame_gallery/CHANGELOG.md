@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0 — 2026-12-30
+
+- **The reframed.gallery collections are all in the Home Assistant Collection select.**
+  It offered 12 of them; it now has 84, from `abstract-expressionism` to
+  `witness`. Left out is `unveiled`, the site's nudes. That one, or a collection
+  added to the site later, still works when typed into the app's Collection option.
+- **New Current Art image entity**: the piece on your TV, for a dashboard picture
+  card. Home Assistant gets the picture from the app itself, so it works offline.
+
+Both suggested by @Interstellar0verdrive
+([#41](https://github.com/adamoberley/ha-addons/issues/41)).
+
 ## 0.8.2 — 2026-11-28
 
 - **Installs and updates now download a ready-made image** instead of building it on your

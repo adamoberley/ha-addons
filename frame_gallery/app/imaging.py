@@ -67,3 +67,12 @@ def fit_to_panel(image_bytes: bytes, width: int, height: int,
         buf = BytesIO()
         out.save(buf, format="JPEG", quality=quality)
         return buf.getvalue()
+
+
+def thumbnail(jpeg: bytes, width: int = 1280) -> bytes:
+    """A dashboard-sized copy of a panel JPEG (the full 4K one is several MB)."""
+    with Image.open(BytesIO(jpeg)) as img:
+        img.thumbnail((width, width), Image.LANCZOS)
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        return buf.getvalue()

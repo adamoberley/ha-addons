@@ -3,6 +3,7 @@
 Publishes via MQTT discovery (auto-detecting the Mosquitto broker, or a manual
 host), and subscribes to the command topics so HA can drive the gallery:
   - sensor.reframed_gallery_current_art  - current title (+ artist/year/... attrs)
+  - image.reframed_gallery_current_image - the current piece, for dashboards
   - button.reframed_gallery_next         - change art now
   - select.reframed_gallery_collection   - switch season/collection live
   - select.reframed_gallery_matte        - switch the TV-rendered matte live
@@ -19,6 +20,7 @@ import logging
 import os
 
 import requests
+from imaging import thumbnail
 
 log = logging.getLogger("frame-gallery.mqtt")
 
@@ -26,6 +28,7 @@ NODE = "reframed_gallery"
 AVAIL = f"{NODE}/status"
 CUR_STATE = f"{NODE}/current/state"
 CUR_ATTR = f"{NODE}/current/attributes"
+CUR_IMAGE = f"{NODE}/current/image"
 NEXT_CMD = f"{NODE}/next/press"
 SEL_STATE = f"{NODE}/collection/state"
 SEL_CMD = f"{NODE}/collection/set"
@@ -35,13 +38,35 @@ LINK_STATE = f"{NODE}/link/state"
 LINK_CMD = f"{NODE}/link/set"
 HIDE_CMD = f"{NODE}/hide/press"
 
-# Offered in the HA "Collection" select. "seasonal" auto-tracks the date;
-# "weather" tracks the configured HA weather entity; "all" is the whole
-# catalogue; the rest are reframed.gallery collection slugs.
-SELECT_OPTIONS = ["seasonal", "weather", "all", "winter", "spring-blossoms",
-                  "here-comes-the-sun", "fall", "christmas", "by-the-sea",
-                  "golden-hour", "into-the-woods", "nocturnes-moonlight",
-                  "in-bloom", "mountains-valleys", "wild-seas"]
+# Offered in the HA "Collection" select: "seasonal" auto-tracks the date,
+# "weather" tracks the configured HA weather entity, "all" is the whole
+# catalogue, and the rest are reframed.gallery's collections (from its sitemap,
+# 2026-12-30). Left out: "unveiled", its nudes, which exclude_keywords mostly
+# misses (the titles don't say so). Any other slug still works when typed into
+# the app's collection option, and is then offered here too (discovery_messages).
+SELECT_OPTIONS = [
+    "seasonal", "weather", "all",
+    "abstract-expressionism", "after-the-storm", "all-time-favorites", "americana",
+    "animals-wildlife", "art-institute-of-chicago", "at-work", "australian-aboriginal",
+    "australian-impressionists", "austrian-landscapes", "ballet-performance",
+    "barbizon-school", "by-the-sea", "christmas", "city-life", "colour-field",
+    "contemporary-art", "dark-artworks", "de-stijl", "douce-france", "ever-yours",
+    "fall", "fauves-fire", "from-the-pacific-edge", "gathering", "gestural",
+    "golden-hour", "here-comes-the-sun", "history-paintings", "hotel-lobby",
+    "hudson-river-school", "illustrations", "impressionists", "in-bloom",
+    "into-the-woods", "japan", "joie-de-vivre", "louvre", "loving-vincent",
+    "market-day", "master-and-commander", "middle-east-north-africa", "moma",
+    "moment-of-peace", "monets-water-lilies", "mountains-valleys", "musee-dorsay",
+    "myths-legends", "new-world", "nocturnes-moonlight", "nordic-lights", "odysseus",
+    "old-maps-of-the-world", "on-the-playing-field", "outpost", "outrenoir",
+    "photography", "photojournalism", "pointillism", "pop-art", "reframed-favourites",
+    "rijksmuseum", "romanticism", "small-joys", "spring-blossoms", "still-life",
+    "sunday-painters", "surrealism", "symbolism", "the-dutch-golden-age",
+    "the-english-countryside", "the-grand-tour", "the-long-way-home", "the-met",
+    "the-open-road", "the-scottish-coastline", "the-space-is-the-subject",
+    "timeless-artworks", "war-conflict", "waterways", "wheres-waldo",
+    "wild-seas", "winter", "witness",
+]
 
 # Offered in the HA "Matte" select - common Samsung matte ids (<style>_<color>).
 # HA's MQTT select reads the payload "none" as "no option selected" (the entity
@@ -75,6 +100,9 @@ ENTITIES = [
     ("sensor", "current", "current_art", {
         "name": "Current Art", "state_topic": CUR_STATE,
         "json_attributes_topic": CUR_ATTR, "icon": "mdi:image-frame"}),
+    ("image", "image", "current_image", {
+        "name": "Current Art image", "image_topic": CUR_IMAGE,
+        "content_type": "image/jpeg", "icon": "mdi:image-frame"}),
     ("button", "next", "next", {
         "name": "Next", "command_topic": NEXT_CMD, "icon": "mdi:skip-next"}),
     ("select", "collection", "collection", {
@@ -91,10 +119,13 @@ ENTITIES = [
 ]
 
 
-def discovery_messages() -> list[tuple[str, dict]]:
-    """(config topic, payload) for every entity."""
+def discovery_messages(collection: str = "") -> list[tuple[str, dict]]:
+    """(config topic, payload) for every entity. `collection` is the one in use:
+    HA rejects a select state that isn't among the options, so it is always one."""
     out = []
     for component, segment, suffix, fields in ENTITIES:
+        if segment == "collection" and collection and collection not in SELECT_OPTIONS:
+            fields = {**fields, "options": [*SELECT_OPTIONS, collection]}
         object_id = f"{NODE}_{suffix}"
         out.append((f"homeassistant/{component}/{NODE}/{segment}/config", {
             **fields, "object_id": object_id, "unique_id": object_id,
@@ -155,17 +186,18 @@ class MqttCtl:
         if rc != 0:
             log.warning("MQTT connection refused (rc=%s)", rc)
             return
-        for topic, payload in discovery_messages():
+        status = self.app.status
+        collection = status.get("collection") or "seasonal"
+        for topic, payload in discovery_messages(collection):
             client.publish(topic, json.dumps(payload), retain=True)
         client.publish(AVAIL, "online", retain=True)
-        status = self.app.status
-        client.publish(SEL_STATE, status.get("collection") or "seasonal", retain=True)
+        client.publish(SEL_STATE, collection, retain=True)
         client.publish(MATTE_STATE, _matte_to_ha(status.get("matte")), retain=True)
         client.subscribe([(t, 0) for t in (NEXT_CMD, SEL_CMD, MATTE_CMD, LINK_CMD,
                                            HIDE_CMD)])
         log.info("MQTT connected; REFRAMED Gallery entities announced")
 
-    def _publish(self, topic: str, payload: str) -> None:
+    def _publish(self, topic: str, payload: str | bytes) -> None:
         if self.client:
             self.client.publish(topic, payload, retain=True)
 
@@ -207,6 +239,11 @@ class MqttCtl:
             "collection": status.get("collection", ""),
             "matte": status.get("matte", "none"),
             "credit": art.credit, "source": art.source}))
+        try:
+            with open(self.app.preview_path, "rb") as fh:
+                self._publish(CUR_IMAGE, thumbnail(fh.read()))
+        except OSError as exc:
+            log.warning("could not publish the artwork image: %s", exc)
 
     def stop(self) -> None:
         if not self.client:
