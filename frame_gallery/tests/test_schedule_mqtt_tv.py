@@ -8,10 +8,12 @@ from __future__ import annotations
 import json
 import sys
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
@@ -58,6 +60,7 @@ def test_discovery_keeps_the_entity_ids_existing_installs_have():
     configs = dict(mqtt_ctl.discovery_messages())
     assert {topic: c["unique_id"] for topic, c in configs.items()} == {
         "homeassistant/sensor/reframed_gallery/current/config": "reframed_gallery_current_art",
+        "homeassistant/image/reframed_gallery/image/config": "reframed_gallery_current_image",
         "homeassistant/button/reframed_gallery/next/config": "reframed_gallery_next",
         "homeassistant/select/reframed_gallery/collection/config": "reframed_gallery_collection",
         "homeassistant/select/reframed_gallery/matte/config": "reframed_gallery_matte",
@@ -81,6 +84,7 @@ class FakeApp:
     def __init__(self):
         self.calls = []
         self.status = Status(collection="seasonal", matte="none")
+        self.preview_path = "/nonexistent/last.jpg"
 
     def show_next(self):
         self.calls.append("next")
@@ -114,7 +118,7 @@ def message(topic, payload):
 
 @pytest.fixture
 def ctl():
-    c = mqtt_ctl.MqttCtl(SimpleNamespace(), FakeApp())
+    c = mqtt_ctl.MqttCtl(SimpleNamespace(collection="seasonal"), FakeApp())
     c.client = FakeClient()
     return c
 
@@ -154,10 +158,61 @@ def test_connect_announces_everything_and_publishes_current_selects(ctl):
     assert len(client.subscribed) == 5
 
 
+def test_every_collection_the_app_picks_by_itself_is_offered():
+    from sources import reframed
+    slugs = set(reframed._WEATHER_SLUGS.values()) | {
+        reframed._seasonal_slug(datetime(2026, m, 1), "north") for m in range(1, 13)}
+    assert slugs <= set(mqtt_ctl.SELECT_OPTIONS)
+    assert len(mqtt_ctl.SELECT_OPTIONS) == len(set(mqtt_ctl.SELECT_OPTIONS))
+    assert "unveiled" not in mqtt_ctl.SELECT_OPTIONS      # the site's nudes
+
+
+def test_a_collection_we_do_not_list_is_still_a_valid_option(ctl):
+    """HA shows a select as unknown when its state isn't one of the options."""
+    ctl.app.status.update(collection="brand-new-collection")
+    client = FakeClient()
+    client.subscribe = lambda topics: None
+    ctl._on_connect(client, None, None, 0)
+    sent = dict(client.published)
+    config = json.loads(sent["homeassistant/select/reframed_gallery/collection/config"])
+    assert sent[mqtt_ctl.SEL_STATE] in config["options"]
+
+
+def test_the_configured_collection_stays_offered_after_switching_away(ctl):
+    ctl.opts.collection = "brand-new-collection"
+    ctl.app.status.update(collection="fall")
+    client = FakeClient()
+    client.subscribe = lambda topics: None
+    ctl._on_connect(client, None, None, 0)
+    sent = dict(client.published)
+    config = json.loads(sent["homeassistant/select/reframed_gallery/collection/config"])
+    assert "brand-new-collection" in config["options"]
+    assert config["options"].count("fall") == 1
+    assert sent[mqtt_ctl.SEL_STATE] == "fall"
+
+
+def test_the_artwork_image_is_published_dashboard_sized(ctl, tmp_path):
+    ctl.app.preview_path = str(tmp_path / "last.jpg")
+    Image.effect_noise((3840, 2160), 60).convert("RGB").save(ctl.app.preview_path)
+    ctl.publish_current(ART, {})
+    data = dict(ctl.client.published)[mqtt_ctl.CUR_IMAGE]
+    with Image.open(BytesIO(data)) as img:
+        assert (img.format, img.size) == ("JPEG", (1280, 720))
+
+
+def test_a_missing_preview_still_publishes_the_title(ctl, tmp_path):
+    ctl.app.preview_path = str(tmp_path / "nothing.jpg")
+    ctl.publish_current(ART, {})
+    sent = dict(ctl.client.published)
+    assert sent[mqtt_ctl.CUR_STATE] == "T" and mqtt_ctl.CUR_IMAGE not in sent
+
+
+ART = SimpleNamespace(title="T", artist="A", year="1", medium="m", movement="v",
+                      description="d", credit="c", source="s")
+
+
 def test_current_art_attributes(ctl):
-    art = SimpleNamespace(title="T", artist="A", year="1", medium="m", movement="v",
-                          description="d", credit="c", source="s")
-    ctl.publish_current(art, {"collection": "fall", "matte": "none"})
+    ctl.publish_current(ART, {"collection": "fall", "matte": "none"})
     attrs = json.loads(dict(ctl.client.published)[mqtt_ctl.CUR_ATTR])
     assert attrs["collection"] == "fall" and attrs["year"] == "1"
 

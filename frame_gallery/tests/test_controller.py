@@ -311,6 +311,8 @@ def test_links_are_validated_and_need_the_reframed_source(tmp_path):
 def test_a_matte_change_re_frames_the_same_piece(tmp_path):
     tv = FakeTV()
     app = make(tmp_path, tvs=[tv], fit="matte")
+    images = []                                   # what Home Assistant is sent
+    app.image_listeners.append(lambda: images.append(Path(app.preview_path).read_bytes()))
     one_pass(app)
     key = app.status.get("key")
     app.set_matte("shadowbox_polar")
@@ -319,6 +321,8 @@ def test_a_matte_change_re_frames_the_same_piece(tmp_path):
     assert app.status.get("key") == key           # not a new pick
     assert tv.pushes[-1][1] == "shadowbox_polar"
     assert len(tv.pushes) == 2
+    assert images == [tv.pushes[-1][0]]           # the new framing, once
+    assert images[0] != tv.pushes[0][0]
 
 
 def test_repush_sends_the_preview_with_the_matte_it_was_rendered_with(tmp_path):

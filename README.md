@@ -14,7 +14,7 @@ instead of bolting on a cloud account or a second machine.
 
 | App | What it does | Version |
 | --- | --- | --- |
-| **[REFRAMED Gallery](frame_gallery/DOCS.md)** | Curated public-domain art on a Samsung **The Frame** TV — switches daily, never repeats, show any piece by link, hide the ones you don't want | `0.8.2` |
+| **[REFRAMED Gallery](frame_gallery/DOCS.md)** | Curated public-domain art on a Samsung **The Frame** TV — switches daily, never repeats, show any piece by link, hide the ones you don't want | `0.9.0` |
 | **[Local Faces](local_faces/DOCS.md)** | On-device **face recognition** from your cameras — a presence sensor per person, and an ignore list for the faces that aren't people | `0.10.1` |
 | **[LedFX](ledfx/DOCS.md)** | Real-time **audio-reactive lighting** for WLED, fed by Music Assistant over Sendspin | `1.7.4` |
 | **[Hue Entertainment](hue_ent/DOCS.md)** | Stream LedFX effects to **Philips Hue Zigbee bulbs** on zigbee2mqtt at 20–25 fps — no Hue Bridge | `0.6.3` |
@@ -67,7 +67,8 @@ Mode — **replacing** the previous upload so the art library never piles up, an
 - **Weather-aware (optional)** — point it at a weather entity and it picks a
   collection to match the day (rain → nocturnes, snow → winter, sun → summer…).
 - **HA-native** — auto-discovers the Frame from the Samsung TV integration; exposes
-  *Current Art*, *Next*, *Collection*, *Matte*, and *Show link* entities over MQTT;
+  *Current Art* (title and image), *Next*, *Collection*, *Matte*, and *Show link*
+  entities over MQTT;
   a reworked sidebar panel shows the current piece (with details) plus *Show next*
   and *Re-push to TV* buttons. Sturdy pushing with retry + optional Wake-on-LAN.
 

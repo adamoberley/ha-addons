@@ -97,6 +97,7 @@ class Gallery:
         self.intents = Intents()
         self.stop = threading.Event()
         self.listeners: list = []           # callables(art, status_snapshot) after a show
+        self.image_listeners: list = []     # callables() when the same piece is re-framed
         # monotonic time a failed scheduled change is due to be tried again
         self._retry_at: float | None = None
         # A piece rendered and pushed but taken by no TV: published (history,
@@ -288,6 +289,12 @@ class Gallery:
         log.info("re-matted current piece (%s) -> %d/%d TV(s)",
                  self._rendered_matte, ok, len(self.tvs))
         self._landed(ok)
+        if ok or not self.tvs:               # same piece, but its crop may differ
+            for listener in self.image_listeners:
+                try:
+                    listener()
+                except Exception:
+                    log.exception("publishing the re-framed image failed")
         return True
 
     def _repush(self) -> bool:

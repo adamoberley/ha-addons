@@ -64,6 +64,7 @@ def main() -> int:
 
     mqtt = MqttCtl(opts, app)
     app.listeners.append(mqtt.publish_current)
+    app.image_listeners.append(mqtt.publish_image)
     mqtt.start()
 
     httpd = server.make_server(app, port=SERVER_PORT,
