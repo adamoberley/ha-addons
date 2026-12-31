@@ -60,6 +60,7 @@ def test_seconds_until_without_a_usable_time(bad):
 def test_discovery_keeps_the_entity_ids_existing_installs_have():
     configs = dict(mqtt_ctl.discovery_messages())
     assert {topic: c["unique_id"] for topic, c in configs.items()} == {
+        "homeassistant/sensor/reframed_gallery/source/config": "reframed_gallery_art_source",
         "homeassistant/sensor/reframed_gallery/current/config": "reframed_gallery_current_art",
         "homeassistant/image/reframed_gallery/image/config": "reframed_gallery_current_image",
         "homeassistant/button/reframed_gallery/next/config": "reframed_gallery_next",
@@ -136,9 +137,12 @@ class FakeApp:
 class FakeClient:
     def __init__(self):
         self.published = []
+        self.retained = {}
 
     def publish(self, topic, payload, retain=False):
         self.published.append((topic, payload))
+        if retain:
+            self.retained[topic] = payload
 
 
 def message(topic, payload):
@@ -147,7 +151,7 @@ def message(topic, payload):
 
 @pytest.fixture
 def ctl():
-    c = mqtt_ctl.MqttCtl(SimpleNamespace(collection="seasonal"), FakeApp())
+    c = mqtt_ctl.MqttCtl(SimpleNamespace(collection="seasonal", source="reframed"), FakeApp())
     c.client = FakeClient()
     return c
 
@@ -271,6 +275,41 @@ def test_a_missing_preview_still_publishes_the_title(ctl, tmp_path):
 
 ART = SimpleNamespace(title="T", artist="A", year="1", medium="m", movement="v",
                       description="d", credit="c", source="s")
+
+
+def test_art_source_is_a_read_only_sensor():
+    config = dict(mqtt_ctl.discovery_messages())[
+        "homeassistant/sensor/reframed_gallery/source/config"]
+    assert config["state_topic"] == mqtt_ctl.SOURCE_STATE
+    assert "command_topic" not in config
+    assert mqtt_ctl.SOURCE_STATE not in mqtt_ctl.COMMANDS
+
+
+@pytest.mark.parametrize("configured_source", ["reframed", "artic"])
+def test_art_source_is_retained_and_republished_on_connect(ctl, configured_source):
+    ctl.opts.source = configured_source
+
+    for _ in range(2):
+        client = FakeClient()
+        client.subscribe = lambda topics: None
+        ctl._on_connect(client, None, None, 0)
+        assert client.retained[mqtt_ctl.SOURCE_STATE] == configured_source
+
+
+@pytest.mark.parametrize("configured_source", ["reframed", "artic"])
+def test_art_source_does_not_follow_the_current_favorite(ctl, configured_source):
+    ctl.opts.source = configured_source
+    ctl.client.subscribe = lambda topics: None
+    ctl._on_connect(ctl.client, None, None, 0)
+
+    other_source = "artic" if configured_source == "reframed" else "reframed"
+    favorite = SimpleNamespace(**{**vars(ART), "source": other_source})
+    ctl.app.status.update(collection="favorites")
+    ctl.publish_current(favorite, {"collection": "favorites"})
+
+    attrs = json.loads(dict(ctl.client.published)[mqtt_ctl.CUR_ATTR])
+    assert attrs["source"] == other_source
+    assert ctl.client.retained[mqtt_ctl.SOURCE_STATE] == configured_source
 
 
 def test_current_art_attributes(ctl):

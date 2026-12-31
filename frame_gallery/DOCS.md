@@ -206,6 +206,7 @@ deletes images it uploaded itself.
 With the Mosquitto broker app installed (auto-detected), REFRAMED Gallery
 exposes these over MQTT discovery:
 
+- **Art source sensor** — the configured art source (`reframed` or `artic`), independent of the currently displayed artwork. Useful for showing source-specific dashboard controls. Read-only.
 - **Current Art** sensor — the title, with `artist`, `year`, `medium`,
   `movement`, `description`, `collection`, `matte`, `credit`, and `source`
   attributes (great for a dashboard card or TTS).

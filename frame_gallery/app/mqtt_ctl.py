@@ -2,6 +2,7 @@
 
 Publishes via MQTT discovery (auto-detecting the Mosquitto broker, or a manual
 host), and subscribes to the command topics so HA can drive the gallery:
+  - sensor.reframed_gallery_art_source   - configured art source (read-only)
   - sensor.reframed_gallery_current_art  - current title (+ artist/year/... attrs)
   - image.reframed_gallery_current_image - the current piece, for dashboards
   - button.reframed_gallery_next         - change art now
@@ -35,6 +36,7 @@ AVAIL = f"{NODE}/status"
 CUR_STATE = f"{NODE}/current/state"
 CUR_ATTR = f"{NODE}/current/attributes"
 CUR_IMAGE = f"{NODE}/current/image"
+SOURCE_STATE = f"{NODE}/source/state"
 NEXT_CMD = f"{NODE}/next/press"
 SEL_STATE = f"{NODE}/collection/state"
 SEL_CMD = f"{NODE}/collection/set"
@@ -114,6 +116,9 @@ DEVICE = {"identifiers": [NODE], "name": "REFRAMED Gallery",
 
 # (component, topic segment, object_id suffix, extra discovery fields)
 ENTITIES = [
+    ("sensor", "source", "art_source", {
+        "name": "Art source", "state_topic": SOURCE_STATE,
+        "icon": "mdi:database-outline"}),
     ("sensor", "current", "current_art", {
         "name": "Current Art", "state_topic": CUR_STATE,
         "json_attributes_topic": CUR_ATTR, "icon": "mdi:image-frame"}),
@@ -226,6 +231,7 @@ class MqttCtl:
             client.publish(topic, json.dumps(payload), retain=True)
         client.publish(AVAIL, "online", retain=True)
         client.publish(SEL_STATE, collection, retain=True)
+        client.publish(SOURCE_STATE, self.opts.source, retain=True)
         client.publish(MATTE_STATE, _matte_to_ha(status.get("matte")), retain=True)
         for topic, payload in self._states():
             client.publish(topic, payload, retain=True)
