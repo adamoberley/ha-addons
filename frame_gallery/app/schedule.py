@@ -18,6 +18,26 @@ def _hhmm(text: str) -> tuple[int, int]:
     return hh, mm
 
 
+def parse_interval(raw) -> int | None:
+    """Minutes between changes (1-1440, as in the app's option), or None."""
+    try:
+        minutes = float(str(raw).strip())
+    except ValueError:
+        return None
+    return int(minutes) if minutes.is_integer() and 1 <= minutes <= 1440 else None
+
+
+def parse_daily_time(raw) -> str | None:
+    """"HH:MM"; "" for no daily time ("off" or blank); None if it is neither."""
+    text = str(raw or "").strip().lower()
+    if text in ("", "off"):
+        return ""
+    try:
+        return "{:02d}:{:02d}".format(*_hhmm(text))
+    except ValueError:
+        return None
+
+
 def within_active_hours(spec: str, now: datetime) -> bool:
     """True if `now` is inside an "HH:MM-HH:MM" window (which may cross
     midnight). Blank, malformed or zero-length windows mean always on."""
@@ -41,8 +61,9 @@ def within_active_hours(spec: str, now: datetime) -> bool:
 SLOT_GRACE = 2
 
 
-def seconds_until(daily_time: str, now: datetime) -> int | None:
-    """Seconds until the next HH:MM (local) occurrence, or None if unset/invalid."""
+def seconds_until(daily_time: str, now: datetime, grace: int = SLOT_GRACE) -> int | None:
+    """Seconds until the next HH:MM (local) occurrence, or None if unset/invalid.
+    `grace` is how close counts as already there; 0 when this pass changes no art."""
     if not daily_time:
         return None
     try:
@@ -51,6 +72,6 @@ def seconds_until(daily_time: str, now: datetime) -> int | None:
         log.warning("bad daily_time %r - using the interval instead", daily_time)
         return None
     target = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-    if (target - now).total_seconds() < SLOT_GRACE:
+    if (target - now).total_seconds() < max(grace, 0.001):
         target += timedelta(days=1)
     return max(1, int((target - now).total_seconds()))

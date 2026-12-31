@@ -19,6 +19,7 @@ class Options:
     query: str
     source: str
     collection: str
+    color: str
     hemisphere: str
     weather_entity: str
     public_domain_only: bool
@@ -35,10 +36,6 @@ class Options:
     mqtt_username: str
     mqtt_password: str
     log_level: str
-
-    @property
-    def interval_seconds(self) -> int:
-        return max(60, self.interval_minutes * 60)
 
 
 def _load_raw() -> dict:
@@ -71,6 +68,7 @@ def load() -> Options:
         query=str(raw.get("query", "")).strip(),
         source=str(raw.get("source", "reframed")).strip() or "reframed",
         collection=str(raw.get("collection", "seasonal")).strip() or "seasonal",
+        color=str(raw.get("color", "any")).strip().lower() or "any",
         hemisphere=str(raw.get("hemisphere", "north")).strip() or "north",
         weather_entity=str(raw.get("weather_entity", "")).strip(),
         public_domain_only=bool(raw.get("public_domain_only", True)),

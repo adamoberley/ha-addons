@@ -9,6 +9,10 @@ host), and subscribes to the command topics so HA can drive the gallery:
   - select.reframed_gallery_matte        - switch the TV-rendered matte live
   - text.reframed_gallery_show_link      - put one reframed.gallery URL up now
   - button.reframed_gallery_hide         - hide what's showing for good, show another
+  - switch.reframed_gallery_favorite     - whether the current piece is a favorite
+  - select.reframed_gallery_color        - narrow the collection to a color
+  - number.reframed_gallery_interval     - minutes between changes
+  - text.reframed_gallery_daily_time     - daily switch time, or "off" for the interval
 
 Topics, unique ids and object ids are unchanged since 0.6, so existing entities
 and automations keep working. If MQTT is unavailable the app still runs.
@@ -21,6 +25,8 @@ import os
 
 import requests
 from imaging import thumbnail
+from schedule import parse_daily_time
+from sources.reframed import ANY_COLOR, COLORS
 
 log = logging.getLogger("frame-gallery.mqtt")
 
@@ -37,15 +43,26 @@ MATTE_CMD = f"{NODE}/matte/set"
 LINK_STATE = f"{NODE}/link/state"
 LINK_CMD = f"{NODE}/link/set"
 HIDE_CMD = f"{NODE}/hide/press"
+FAV_STATE = f"{NODE}/favorite/state"
+FAV_CMD = f"{NODE}/favorite/set"
+COLOR_STATE = f"{NODE}/color/state"
+COLOR_CMD = f"{NODE}/color/set"
+INTERVAL_STATE = f"{NODE}/interval/state"
+INTERVAL_CMD = f"{NODE}/interval/set"
+DAILY_STATE = f"{NODE}/daily_time/state"
+DAILY_CMD = f"{NODE}/daily_time/set"
+COMMANDS = (NEXT_CMD, SEL_CMD, MATTE_CMD, LINK_CMD, HIDE_CMD, FAV_CMD, COLOR_CMD,
+            INTERVAL_CMD, DAILY_CMD)
 
 # Offered in the HA "Collection" select: "seasonal" auto-tracks the date,
 # "weather" tracks the configured HA weather entity, "all" is the whole
-# catalogue, and the rest are reframed.gallery's collections (from its sitemap,
-# 2026-12-30). Left out: "unveiled", its nudes, which exclude_keywords mostly
-# misses (the titles don't say so). Any other slug still works when typed into
-# the app's collection option, and is then offered here too (discovery_messages).
+# catalogue, "favorites" is the pieces you kept, and the rest are
+# reframed.gallery's collections (from its sitemap, 2026-12-30). Left out:
+# "unveiled", its nudes, which exclude_keywords mostly misses (the titles don't
+# say so). Any other slug still works when typed into the app's collection
+# option, and is then offered here too (discovery_messages).
 SELECT_OPTIONS = [
-    "seasonal", "weather", "all",
+    "seasonal", "weather", "all", "favorites",
     "abstract-expressionism", "after-the-storm", "all-time-favorites", "americana",
     "animals-wildlife", "art-institute-of-chicago", "at-work", "australian-aboriginal",
     "australian-impressionists", "austrian-landscapes", "ballet-performance",
@@ -116,6 +133,21 @@ ENTITIES = [
         "max": 255, "mode": "text", "icon": "mdi:link-variant"}),
     ("button", "hide", "hide", {
         "name": "Hide current art", "command_topic": HIDE_CMD, "icon": "mdi:eye-off"}),
+    ("switch", "favorite", "favorite", {
+        "name": "Favorite", "command_topic": FAV_CMD, "state_topic": FAV_STATE,
+        "icon": "mdi:heart"}),
+    ("select", "color", "color", {
+        "name": "Color", "command_topic": COLOR_CMD, "state_topic": COLOR_STATE,
+        "options": [ANY_COLOR, *COLORS], "icon": "mdi:palette-swatch"}),
+    ("number", "interval", "interval", {
+        "name": "Change interval", "command_topic": INTERVAL_CMD,
+        "state_topic": INTERVAL_STATE, "min": 1, "max": 1440, "step": 1, "mode": "box",
+        "unit_of_measurement": "min", "entity_category": "config",
+        "icon": "mdi:timer-outline"}),
+    ("text", "daily_time", "daily_time", {
+        "name": "Daily switch time", "command_topic": DAILY_CMD, "state_topic": DAILY_STATE,
+        "min": 3, "max": 5, "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|off)$",
+        "entity_category": "config", "icon": "mdi:clock-outline"}),
 ]
 
 
@@ -195,9 +227,22 @@ class MqttCtl:
         client.publish(AVAIL, "online", retain=True)
         client.publish(SEL_STATE, collection, retain=True)
         client.publish(MATTE_STATE, _matte_to_ha(status.get("matte")), retain=True)
-        client.subscribe([(t, 0) for t in (NEXT_CMD, SEL_CMD, MATTE_CMD, LINK_CMD,
-                                           HIDE_CMD)])
+        for topic, payload in self._states():
+            client.publish(topic, payload, retain=True)
+        client.subscribe([(t, 0) for t in COMMANDS])
         log.info("MQTT connected; REFRAMED Gallery entities announced")
+
+    def _states(self) -> list[tuple[str, str]]:
+        now = self.app.snapshot()
+        return [(FAV_STATE, "ON" if self.app.on_tv_is_favorite() else "OFF"),
+                (COLOR_STATE, now.get("color") or ANY_COLOR),
+                (INTERVAL_STATE, str(now.get("interval_minutes"))),
+                # A blank payload would only clear the topic, so no daily time is "off".
+                (DAILY_STATE, parse_daily_time(now.get("daily_time")) or "off")]
+
+    def publish_states(self) -> None:
+        for topic, payload in self._states():
+            self._publish(topic, payload)
 
     def _publish(self, topic: str, payload: str | bytes) -> None:
         if self.client:
@@ -223,6 +268,17 @@ class MqttCtl:
             log.info("HA set matte -> %s", matte)
             self._publish(MATTE_STATE, _matte_to_ha(matte))
             self.app.set_matte(matte)
+        elif topic == FAV_CMD and payload in ("ON", "OFF"):
+            log.info("HA set favorite: %s", self.app.set_favorite(payload == "ON", on_tv=True)[1])
+        elif topic == COLOR_CMD and payload:
+            log.info("HA set color -> %s%s", payload,
+                     "" if self.app.set_color(payload) else " (refused)")
+        elif topic == INTERVAL_CMD and payload:
+            log.info("HA set interval -> %s min%s", payload,
+                     "" if self.app.set_interval(payload) else " (refused)")
+        elif topic == DAILY_CMD and payload:
+            log.info("HA set daily time -> %s%s", payload,
+                     "" if self.app.set_daily_time(payload) else " (refused)")
         elif topic == LINK_CMD and payload:
             accepted, message = self.app.queue_link(payload)
             log.info("HA set link -> %s (%s: %s)", payload,
@@ -239,8 +295,10 @@ class MqttCtl:
             "artist": art.artist, "year": art.year, "medium": art.medium,
             "movement": art.movement, "description": art.description,
             "collection": status.get("collection", ""),
+            "color": status.get("color", ANY_COLOR),
             "matte": status.get("matte", "none"),
             "credit": art.credit, "source": art.source}))
+        self.publish_states()                  # is this one a favorite?
         self.publish_image()
 
     def publish_image(self) -> None:

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.0 — 2026-12-30
+
+- **Favorites.** Press the heart on the panel, or turn on the new Favorite switch in
+  Home Assistant, to keep the piece that's showing. Pick the new `favorites`
+  collection to see only those, with either art source. Hiding a piece takes it out.
+- **Color.** A new Color select (and app option) narrows the collection to one of the
+  site's 14 colors, to match a room. If a collection has nothing in that color, it is
+  shown in any color. A big color takes up to a minute to look up the first time.
+- **Set the schedule from Home Assistant**: a Change interval number and a Daily switch
+  time (`off` goes by the interval). They survive restarts and updates. If you change
+  the same setting in the app's own options later, that wins.
+
+All suggested by @Interstellar0verdrive
+([#41](https://github.com/adamoberley/ha-addons/issues/41)).
+
 ## 0.9.0 — 2026-12-30
 
 - **The reframed.gallery collections are all in the Home Assistant Collection select.**

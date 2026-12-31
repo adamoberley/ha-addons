@@ -8,6 +8,9 @@ catalogue (steady-state ~one image fetch per change). Each artwork page also
 lists its genre + collection memberships, which we fold into the work's tags so
 the family-safe keyword filter has subject/theme to match, not just the title.
 
+The site also sorts its works by colour (/colors/<name>, in numbered pages). A
+colour narrows whatever collection is chosen to the works on those pages.
+
 A single artwork page URL can also be resolved directly (normalize_artwork_url +
 artwork_from_url), which is what the panel's "Show this link" box uses.
 
@@ -39,11 +42,18 @@ log = logging.getLogger("frame-gallery.reframed")
 
 SITEMAP = "https://www.reframed.gallery/sitemap.xml"
 COLLECTION = "https://www.reframed.gallery/collections/{}"
+COLOR = "https://www.reframed.gallery/colors/{}"
 BASE = "https://www.reframed.gallery"
 CDN = "https://cdn.reframed.gallery"
 POOL_TTL = 24 * 3600              # re-read sitemap/collection at most once a day
 RESOLVE_PER_CYCLE = 8             # new artwork pages resolved per candidates() call
 RESOLVE_DELAY = 2.0               # seconds between fetches (under Cloudflare's bot limit)
+COLOR_PAGE_DELAY = 1.0            # the same between colour pages (up to ~43 for "earth")
+COLOR_SAMPLE = 3                  # colour pages read per change from the whole catalogue
+# The site's colours. "any" means no colour filter.
+ANY_COLOR = "any"
+COLORS = ("red", "orange", "gold", "yellow", "green", "teal", "blue", "navy",
+          "purple", "pink", "earth", "black", "white", "neutral")
 # Path first-segments that are navigation/category pages, not individual artworks.
 NONART = frozenset({"collections", "verticals", "colors", "cartographers",
                     "wheres-wally", "page", "artists", "recent", "chrome-extension",
@@ -56,6 +66,7 @@ _CFID_RE = re.compile(
 _LOC_RE = re.compile(r"<loc>\s*([^<]+?)\s*</loc>", re.I)
 _LINK_RE = re.compile(r'href="(/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*)"')
 _COLL_RE = re.compile(r"/collections/([a-z0-9-]+)")
+_PAGE_RE = re.compile(r"/page/(\d{1,3})\b")
 _SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*", re.I)
 _HOSTS = ("www.reframed.gallery", "reframed.gallery")
 
@@ -148,6 +159,11 @@ class ReframedSource(ArtSource):
         self._pool_ts: dict[str, float] = {}
         self._resolved: dict[str, Artwork] = {}  # page URL -> Artwork
         self.last_pool = ""                      # collection the last batch came from
+        self.color_override: str | None = None   # live colour switch (HA select)
+        self.last_color = ""                     # colour the last batch was narrowed to
+        self._color_pages: dict[tuple[str, int], tuple[float, list[str]]] = {}
+        self._color_count: dict[str, int] = {}   # colour -> how many pages it has
+        self._color_fetched = False              # a page was fetched just now: pause first
 
     def choice(self, opts) -> str:
         """What the user picked: the live HA override, else the option."""
@@ -158,7 +174,7 @@ class ReframedSource(ArtSource):
         choice, hemi = self.choice(opts), opts.hemisphere
         if choice in ("", "all"):
             return ""
-        if choice == "seasonal":
+        if choice in ("seasonal", "favorites"):  # favorites get here only while there are none
             return _seasonal_slug(datetime.now(), hemi)
         if choice == "weather":
             return _weather_slug(self.weather_condition, datetime.now(), hemi)
@@ -206,6 +222,65 @@ class ReframedSource(ArtSource):
             self._pool_ts[key] = time.time()
             log.info("reframed pool '%s': %d artworks", key, len(urls))
         return self._pools.get(key, [])
+
+    # -- colours -------------------------------------------------------------
+
+    def color(self, opts) -> str:
+        """The chosen colour, or "" for any."""
+        choice = (self.color_override or getattr(opts, "color", "") or "").strip().lower()
+        return choice if choice in COLORS else ""
+
+    def _color_page(self, color: str, number: int) -> list[str] | None:
+        """The works on one page of a colour (kept for a day); None if the site
+        wouldn't give it."""
+        ts, urls = self._color_pages.get((color, number), (0.0, []))
+        if urls and time.time() - ts < POOL_TTL:
+            return urls
+        if self._color_fetched:
+            time.sleep(COLOR_PAGE_DELAY)
+        self._color_fetched = True
+        url = COLOR.format(color) + (f"/page/{number}" if number > 1 else "")
+        r = net.get(url)
+        if r is None:
+            return urls or None                  # yesterday's page beats none
+        if number == 1:
+            self._color_count[color] = max([1, *map(int, _PAGE_RE.findall(r.text))])
+        urls = self._artwork_paths(r.text)
+        self._color_pages[color, number] = (time.time(), urls)
+        return urls
+
+    def _color_works(self, color: str, sample: int = 0) -> list[str]:
+        """Works of a colour: all of them, or those on `sample` random pages.
+        Stops at a page the site won't give and uses what it has."""
+        self._color_fetched = False
+        first = self._color_page(color, 1)
+        if first is None:
+            return []
+        numbers = list(range(2, self._color_count.get(color, 1) + 1))
+        if sample:                               # page 1 only told us how many there are
+            picked = random.sample([1, *numbers], min(sample, len(numbers) + 1))
+            numbers, first = [n for n in picked if n > 1], first if 1 in picked else []
+        works = list(first)
+        for number in numbers:
+            page = self._color_page(color, number)
+            if page is None:
+                log.warning("reframed colour '%s': page %d unavailable - using %d works",
+                            color, number, len(works))
+                break
+            works += page
+        return list(dict.fromkeys(works))
+
+    def _load_colored(self, key: str, color: str, query: str) -> list[str]:
+        """The works of collection `key` that are also in `color`. From the whole
+        catalogue a few pages of the colour are enough, unless a search has to
+        find its matches among all of them."""
+        if key == "__all__":
+            return self._color_works(color, 0 if query else COLOR_SAMPLE)
+        pool = self._load_pool(key)
+        if not pool:
+            return []
+        colored = set(self._color_works(color))
+        return [u for u in pool if u in colored]
 
     @staticmethod
     def _ld_artwork(html: str) -> dict:
@@ -277,8 +352,14 @@ class ReframedSource(ArtSource):
 
     def candidates(self, opts, count: int = 100) -> list[Artwork]:
         self._refresh_weather(opts)
-        key = self.active_collection(opts) or "__all__"
-        pool = self._load_pool(key)
+        key, color = self.active_collection(opts) or "__all__", self.color(opts)
+        pool = self._load_colored(key, color, opts.query) if color else []
+        if color and not pool:
+            log.warning("nothing %s in collection '%s' - showing it in any colour", color,
+                        "all" if key == "__all__" else key)
+            color = ""
+        self.last_color = color
+        pool = pool or self._load_pool(key)
         if not pool and key != "__all__":
             log.warning("collection '%s' empty - falling back to the whole catalogue", key)
             key, pool = "__all__", self._load_pool("__all__")

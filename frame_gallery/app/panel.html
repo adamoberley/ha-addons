@@ -99,6 +99,8 @@
     <div class="actions">
       <button class="primary" id="go">Show next</button>
       <button class="ghost" id="repush">Re-push to TV</button>
+      <button class="ghost" id="fav" aria-pressed="false"
+        title="Keep this piece for the favorites collection">&#9825; Favorite</button>
       <button class="ghost" id="hide" title="Hide this piece and show another">
         Never show this</button>
     </div>
@@ -203,6 +205,11 @@
       if(s.showing_collection && s.showing_collection!==s.collection) coll+=' · '+s.showing_collection;
       chips += '<span class="chip">Collection: '+esc(coll)+'</span>';
     }
+    if(s.color && s.color!=='any' && s.source==='reframed')
+      chips += '<span class="chip">Color: '+esc(s.color)
+        +(s.last_ts && !s.link && s.collection!=='favorites' && !s.showing_color
+          ? ' (nothing in this collection)' : '')+'</span>';
+    if(s.favorite_count) chips += '<span class="chip">&#9829; '+esc(s.favorite_count)+'</span>';
     if(s.matte && s.matte!=='none') chips += '<span class="chip">Matte: '+esc(s.matte)+'</span>';
     if(s.library_size === 0) chips += '<span class="chip">Keeps every piece on TV</span>';
     else if(s.library_size > 1) chips += '<span class="chip">Keeps '+esc(s.library_size)+' on TV</span>';
@@ -212,6 +219,10 @@
     document.getElementById('go').disabled = !!s.busy;
     document.getElementById('repush').disabled = !!s.busy || !s.last_ts;
     document.getElementById('hide').disabled = !!s.busy || !s.key;
+    var fav=document.getElementById('fav');
+    fav.disabled = !!s.busy || !s.key;
+    fav.innerHTML = s.favorite ? '&#9829; Favorite' : '&#9825; Favorite';
+    fav.setAttribute('aria-pressed', s.favorite ? 'true' : 'false');
 
     var n = s.hidden_count || 0;
     document.getElementById('hiddenrow').hidden = !n;
@@ -250,6 +261,7 @@
       .catch(function(){ setMsg('Could not reach the app', true); })
       .then(function(){ setTimeout(refresh, 600); });
   }
+  document.getElementById('fav').onclick=function(){ act('favorite','fav'); };
   document.getElementById('hide').onclick=function(){ act('hide','hide'); };
   document.getElementById('unhide').onclick=function(){ act('unhide','unhide'); };
   document.getElementById('linkform').onsubmit=function(ev){

@@ -18,11 +18,13 @@ configuration:
     name: Change interval (minutes)
     description: >-
       How often a new piece is pushed - used only when Daily switch time is blank.
+      Can also be set from Home Assistant; whichever was changed last wins.
   daily_time:
     name: Daily switch time
     description: >-
       Switch once a day at this local time (HH:MM, 24-hour), e.g. 04:00. Leave
-      blank to use the change interval above instead.
+      blank to use the change interval above instead. Can also be set from Home
+      Assistant; whichever was changed last wins.
   source:
     name: Art source
     description: >-
@@ -36,8 +38,14 @@ configuration:
       Which reframed.gallery collection to show. "seasonal" auto-tracks the date
       (Winter/Spring/Summer/Fall, with December = Christmas); "weather" tracks the
       weather entity below (rain = nocturnes, snow = winter, sun = summer, etc.);
-      "all" pulls the whole catalogue; or set a collection slug like "by-the-sea",
+      "all" pulls the whole catalogue; "favorites" shows the pieces you kept with
+      the heart (works with either art source); or set a collection slug like "by-the-sea",
       "golden-hour", or "nocturnes-moonlight".
+  color:
+    name: Color (reframed)
+    description: >-
+      Narrow the collection to one color, to match a room. "any" turns this off.
+      If the collection has nothing in that color, it is shown in any color.
   hemisphere:
     name: Hemisphere
     description: >-
@@ -104,8 +112,9 @@ configuration:
   enable_mqtt:
     name: Home Assistant entities (MQTT)
     description: >-
-      Expose a Current Art sensor, Next and Hide buttons, Collection and Matte
-      selects, and a Show link text entity to Home Assistant via MQTT discovery,
+      Expose a Current Art sensor and image, Next and Hide buttons, a Favorite
+      switch, Collection, Color and Matte selects, the schedule, and a Show link
+      text entity to Home Assistant via MQTT discovery,
       so you can automate the gallery. Requires the Mosquitto broker app (or your
       own).
   mqtt_host:

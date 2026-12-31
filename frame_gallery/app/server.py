@@ -6,7 +6,7 @@ the gallery (controller.Gallery) and answers at once; the gallery's loop does
 the fetching and pushing.
 
 Endpoints: GET / (panel), /status (JSON), /preview.jpg, /healthz;
-POST /next, /repush, /show, /hide, /unhide.
+POST /next, /repush, /show, /favorite, /hide, /unhide.
 """
 from __future__ import annotations
 
@@ -87,6 +87,9 @@ def make_server(app, host: str = "0.0.0.0", port: int = 8099, debug: bool = Fals
                 self._json(200, {"queued": True})
             elif path in ("/hide", "/unhide"):
                 ok, message = app.hide_current() if path == "/hide" else app.unhide_all()
+                self._json(200 if ok else 400, {"ok": ok, "message": message})
+            elif path == "/favorite":
+                ok, message = app.set_favorite()
                 self._json(200 if ok else 400, {"ok": ok, "message": message})
             elif path == "/show":
                 url = self._body_field("url").strip()
