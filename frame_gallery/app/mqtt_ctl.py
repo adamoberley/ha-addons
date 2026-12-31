@@ -119,13 +119,15 @@ ENTITIES = [
 ]
 
 
-def discovery_messages(collection: str = "") -> list[tuple[str, dict]]:
-    """(config topic, payload) for every entity. `collection` is the one in use:
-    HA rejects a select state that isn't among the options, so it is always one."""
+def discovery_messages(*collections: str) -> list[tuple[str, dict]]:
+    """(config topic, payload) for every entity. `collections` are the configured
+    one and the one in use: HA rejects a select state that isn't among the
+    options, so both are always offered."""
+    choices = list(dict.fromkeys([*SELECT_OPTIONS, *filter(None, collections)]))
     out = []
     for component, segment, suffix, fields in ENTITIES:
-        if segment == "collection" and collection and collection not in SELECT_OPTIONS:
-            fields = {**fields, "options": [*SELECT_OPTIONS, collection]}
+        if segment == "collection":
+            fields = {**fields, "options": choices}
         object_id = f"{NODE}_{suffix}"
         out.append((f"homeassistant/{component}/{NODE}/{segment}/config", {
             **fields, "object_id": object_id, "unique_id": object_id,
@@ -188,7 +190,7 @@ class MqttCtl:
             return
         status = self.app.status
         collection = status.get("collection") or "seasonal"
-        for topic, payload in discovery_messages(collection):
+        for topic, payload in discovery_messages(self.opts.collection, collection):
             client.publish(topic, json.dumps(payload), retain=True)
         client.publish(AVAIL, "online", retain=True)
         client.publish(SEL_STATE, collection, retain=True)
@@ -239,6 +241,13 @@ class MqttCtl:
             "collection": status.get("collection", ""),
             "matte": status.get("matte", "none"),
             "credit": art.credit, "source": art.source}))
+        self.publish_image()
+
+    def publish_image(self) -> None:
+        """The picture on the TV: with each new piece, and when a matte change
+        re-frames the current one."""
+        if not self.client:
+            return
         try:
             with open(self.app.preview_path, "rb") as fh:
                 self._publish(CUR_IMAGE, thumbnail(fh.read()))

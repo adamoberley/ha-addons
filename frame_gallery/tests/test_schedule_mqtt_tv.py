@@ -118,7 +118,7 @@ def message(topic, payload):
 
 @pytest.fixture
 def ctl():
-    c = mqtt_ctl.MqttCtl(SimpleNamespace(), FakeApp())
+    c = mqtt_ctl.MqttCtl(SimpleNamespace(collection="seasonal"), FakeApp())
     c.client = FakeClient()
     return c
 
@@ -176,6 +176,19 @@ def test_a_collection_we_do_not_list_is_still_a_valid_option(ctl):
     sent = dict(client.published)
     config = json.loads(sent["homeassistant/select/reframed_gallery/collection/config"])
     assert sent[mqtt_ctl.SEL_STATE] in config["options"]
+
+
+def test_the_configured_collection_stays_offered_after_switching_away(ctl):
+    ctl.opts.collection = "brand-new-collection"
+    ctl.app.status.update(collection="fall")
+    client = FakeClient()
+    client.subscribe = lambda topics: None
+    ctl._on_connect(client, None, None, 0)
+    sent = dict(client.published)
+    config = json.loads(sent["homeassistant/select/reframed_gallery/collection/config"])
+    assert "brand-new-collection" in config["options"]
+    assert config["options"].count("fall") == 1
+    assert sent[mqtt_ctl.SEL_STATE] == "fall"
 
 
 def test_the_artwork_image_is_published_dashboard_sized(ctl, tmp_path):
