@@ -4,7 +4,7 @@ Filters applied to every candidate:
   - public-domain only (if enabled)
   - family-safe keyword blocklist (matched against the work's tags)
   - not hidden by hand (the panel's "Never show this" button)
-A favorite, chosen by hand, passes all three. Then:
+    (a favorite, chosen by hand, passes these last two)
   - not shown recently (the no-repeat history)
 The first survivor whose image downloads AND decodes wins; if a batch yields
 nothing usable we ask the source again (a fresh random batch) a few times.
@@ -57,12 +57,12 @@ def fetch_image(art: Artwork) -> bytes | None:
 
 
 def _excluded(art: Artwork, opts, history: History) -> bool:
-    if history.is_favorite(art.key):         # you chose it by hand: only a bad file stops it
-        return art.key in _broken
-    return ((opts.public_domain_only and not art.public_domain)
-            or any(k in art.tags for k in opts.exclude_keywords)
-            or history.is_hidden(art.key)
-            or art.key in _broken)
+    if (opts.public_domain_only and not art.public_domain) or art.key in _broken:
+        return True
+    if history.is_favorite(art.key):         # you chose it by hand
+        return False
+    return (any(k in art.tags for k in opts.exclude_keywords)
+            or history.is_hidden(art.key))
 
 
 def _first_usable(arts):

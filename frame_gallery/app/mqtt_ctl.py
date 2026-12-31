@@ -234,7 +234,7 @@ class MqttCtl:
 
     def _states(self) -> list[tuple[str, str]]:
         now = self.app.snapshot()
-        return [(FAV_STATE, "ON" if now.get("favorite") else "OFF"),
+        return [(FAV_STATE, "ON" if self.app.on_tv_is_favorite() else "OFF"),
                 (COLOR_STATE, now.get("color") or ANY_COLOR),
                 (INTERVAL_STATE, str(now.get("interval_minutes"))),
                 # A blank payload would only clear the topic, so no daily time is "off".
@@ -269,7 +269,7 @@ class MqttCtl:
             self._publish(MATTE_STATE, _matte_to_ha(matte))
             self.app.set_matte(matte)
         elif topic == FAV_CMD and payload in ("ON", "OFF"):
-            log.info("HA set favorite: %s", self.app.set_favorite(payload == "ON")[1])
+            log.info("HA set favorite: %s", self.app.set_favorite(payload == "ON", on_tv=True)[1])
         elif topic == COLOR_CMD and payload:
             log.info("HA set color -> %s%s", payload,
                      "" if self.app.set_color(payload) else " (refused)")

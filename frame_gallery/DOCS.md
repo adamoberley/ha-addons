@@ -121,8 +121,9 @@ Assistant, to keep the piece that's showing. Press it again to let it go.
 
 Set **Collection** to `favorites` to show only the pieces you kept. That works with
 either art source, and with no-repeat memory: once every favorite has been shown, the
-one shown longest ago comes back. Until you have a favorite, `favorites` shows seasonal
-art. A favorite is never skipped by the keyword filter, and hiding it takes it out.
+one shown longest ago comes back. Until you have a favorite, `favorites` shows art from
+your usual source (seasonal, on reframed.gallery). A favorite is never skipped by the
+keyword filter, and hiding it takes it out.
 
 Favorites are kept in the app's `/data`, so they survive restarts and updates.
 

@@ -32,6 +32,12 @@ log = logging.getLogger("frame-gallery.state")
 STATE_PATH = "/data/gallery-state.json"
 
 
+def _list(data: dict, key: str) -> list:
+    """`key` from a state file that may be damaged: a list, or nothing."""
+    value = data.get(key)
+    return value if isinstance(value, list) else []
+
+
 def _artwork(raw) -> Artwork | None:
     """An Artwork from its saved form, or None if it isn't one."""
     if not isinstance(raw, dict) or not all(raw.get(k) for k in ("source", "id", "image_url")):
@@ -48,10 +54,10 @@ class History:
         self.cap = max(0, cap)
         self._lock = threading.Lock()
         data = self._load()
-        self.recent: list = list(data.get("recent", []))
-        self.hidden: set[str] = {str(k) for k in data.get("hidden", []) if k}
+        self.recent: list = [str(k) for k in _list(data, "recent")]
+        self.hidden: set[str] = {str(k) for k in _list(data, "hidden") if k}
         self.favorites: dict[str, Artwork] = {}      # in the order they were added
-        for raw in data.get("favorites") or []:
+        for raw in _list(data, "favorites"):
             art = _artwork(raw)
             if art:
                 self.favorites[art.key] = art
@@ -158,10 +164,14 @@ class History:
 
     def setting(self, name: str, option):
         """What `name` is set to: the value from Home Assistant, unless the app's
-        own option has been changed since. Whichever was changed last wins."""
-        saved = self._settings.get(name)
-        if isinstance(saved, dict) and "value" in saved and saved.get("option") == option:
-            return saved["value"]
+        own option has been changed since. Whichever was changed last wins, so
+        an outdated value is dropped for good."""
+        with self._lock:
+            saved = self._settings.get(name)
+            if isinstance(saved, dict) and "value" in saved and saved.get("option") == option:
+                return saved["value"]
+            if self._settings.pop(name, None) is not None:
+                self._save()
         return option
 
     def set_setting(self, name: str, value, option) -> None:

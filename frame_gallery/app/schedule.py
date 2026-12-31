@@ -61,8 +61,9 @@ def within_active_hours(spec: str, now: datetime) -> bool:
 SLOT_GRACE = 2
 
 
-def seconds_until(daily_time: str, now: datetime) -> int | None:
-    """Seconds until the next HH:MM (local) occurrence, or None if unset/invalid."""
+def seconds_until(daily_time: str, now: datetime, grace: int = SLOT_GRACE) -> int | None:
+    """Seconds until the next HH:MM (local) occurrence, or None if unset/invalid.
+    `grace` is how close counts as already there; 0 when this pass changes no art."""
     if not daily_time:
         return None
     try:
@@ -71,6 +72,6 @@ def seconds_until(daily_time: str, now: datetime) -> int | None:
         log.warning("bad daily_time %r - using the interval instead", daily_time)
         return None
     target = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-    if (target - now).total_seconds() < SLOT_GRACE:
+    if (target - now).total_seconds() < max(grace, 0.001):
         target += timedelta(days=1)
     return max(1, int((target - now).total_seconds()))

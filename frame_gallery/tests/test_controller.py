@@ -7,6 +7,7 @@ pass at a time. Run from the repo root: ``python -m pytest frame_gallery/tests``
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -400,6 +401,36 @@ def test_a_favorite_passes_the_keyword_filter(tmp_path):
     assert app.status.get("key") == "artic:1"
 
 
+def test_public_domain_only_still_applies_to_favorites(tmp_path):
+    piece = art(1)
+    piece.public_domain = False
+    app = make(tmp_path, arts=[art(2)], collection="favorites")
+    app.history.set_favorite(piece, True)
+    app.history.set_favorite(art(2), True)
+    for _ in range(2):
+        app.show_next()
+        one_pass(app)
+        assert app.status.get("key") == "artic:2"
+
+
+def test_ha_keeps_the_piece_it_shows_not_one_no_tv_took(tmp_path):
+    tv = FakeTV()
+    src = FakeSource([art(1)])
+    app = make(tmp_path, tvs=[tv], source=src)
+    one_pass(app)
+    tv.fails, src.arts = True, [art(2)]
+    app.show_next()
+    one_pass(app)                            # piece 2 reaches no TV; HA still shows 1
+    app.set_favorite(True, on_tv=True)
+    assert list(app.history.favorites) == ["artic:1"] and app.on_tv_is_favorite()
+    tv.fails = False
+    app.repush()
+    one_pass(app)                            # now it is up
+    assert not app.on_tv_is_favorite()
+    app.set_favorite(True, on_tv=True)
+    assert list(app.history.favorites) == ["artic:1", "artic:2"]
+
+
 def test_no_favorites_yet_still_changes_the_art(tmp_path):
     app = make(tmp_path, arts=[art(1)], collection="favorites")
     one_pass(app)
@@ -477,6 +508,58 @@ def test_the_schedule_survives_a_restart_until_the_option_changes(tmp_path):
     changed = make(tmp_path, daily_time="06:00")      # edited in the app's options since
     assert (changed.status.get("daily_time"), changed.status.get("interval_minutes")) \
         == ("06:00", 45)
+    back = make(tmp_path)                             # and back: the old one stays gone
+    assert back.status.get("daily_time") == "04:00"
+
+
+class Clock(datetime):
+    at = datetime(2026, 12, 30, 3, 59, 59)
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.at
+
+
+def test_an_interval_set_just_before_the_daily_slot_does_not_skip_it(tmp_path, monkeypatch):
+    app = make(tmp_path)
+    one_pass(app)
+    monkeypatch.setattr(controller_mod, "datetime", Clock)
+    waits = []
+
+    def wait(timeout):
+        waits.append(timeout)
+        if len(waits) == 1:
+            app.set_interval(90)
+        else:
+            app.stop.set()
+
+    app.intents.wait = wait
+    app.show_next()
+    app.run()
+    assert waits[1] <= 1
+
+
+def test_a_schedule_set_as_a_change_comes_due_does_not_swallow_it(tmp_path):
+    app = make(tmp_path)
+    app.set_interval(90)                              # before the first pass even ran
+    one_pass(app)
+    assert len(app.tvs[0].pushes) == 1
+
+
+@pytest.mark.parametrize("damaged", [
+    '{"favorites": 1, "recent": 2, "hidden": 3, "settings": 4}',
+    '{"favorites": [5, {"source": "a"}, {"source": 1, "id": 2, "image_url": 3}]}',
+    '{"settings": {"daily_time": {"value": 42, "option": "04:00"},'
+    ' "interval_minutes": {"value": "x", "option": 1440}}}',
+    '[]', 'null', '{',
+])
+def test_a_damaged_state_file_never_stops_the_app(tmp_path, damaged):
+    (tmp_path / "state.json").write_text(damaged, encoding="utf-8")
+    app = make(tmp_path)
+    one_pass(app)
+    assert app.tvs[0].pushes and app.status.get("interval_minutes") == 1440
+    app.set_favorite(True)
+    assert app.snapshot()["favorite_count"] >= 1
 
 
 # --- colour ----------------------------------------------------------------

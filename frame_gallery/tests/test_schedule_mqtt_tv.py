@@ -102,7 +102,11 @@ class FakeApp:
     def snapshot(self):
         return self.status.snapshot()
 
-    def set_favorite(self, on):
+    def on_tv_is_favorite(self):
+        return self.status.get("favorite")
+
+    def set_favorite(self, on, *, on_tv):
+        assert on_tv                             # HA means the piece HA shows
         self.calls.append(("favorite", on))
         return True, "kept"
 

@@ -103,8 +103,11 @@ class Gallery:
         self.listeners: list = []           # callables(art, status_snapshot) after a show
         self.image_listeners: list = []     # callables() when the same piece is re-framed
         self.state_listeners: list = []     # callables() when a setting or favorite changes
-        # The piece on show, whole, so it can be kept as a favorite.
-        self._current = None
+        # Whole pieces, so they can be kept as favorites: the one the panel shows,
+        # and the one Home Assistant shows (the last a TV really took).
+        self._current = self._on_tv = None
+        # monotonic time the next change is due; 0 = right away, at the start
+        self._deadline = 0.0
         # monotonic time a failed scheduled change is due to be tried again
         self._retry_at: float | None = None
         # A piece rendered and pushed but taken by no TV: published (history,
@@ -121,8 +124,9 @@ class Gallery:
             collection=opts.collection, showing_collection="", matte=opts.tv_matte,
             color=opts.color if opts.color in COLORS else ANY_COLOR, showing_color="",
             tv_count=len(tvs), tv_ok=0,
-            interval_minutes=history.setting("interval_minutes", opts.interval_minutes),
-            daily_time=history.setting("daily_time", opts.daily_time),
+            interval_minutes=(parse_interval(history.setting(
+                "interval_minutes", opts.interval_minutes)) or opts.interval_minutes),
+            daily_time=str(history.setting("daily_time", opts.daily_time)),
             library_size=opts.library_size,
         )
 
@@ -168,9 +172,16 @@ class Gallery:
         self._changed()                        # a hidden piece is no longer a favorite
         return True, f"Hidden '{title}' - picking another"
 
-    def set_favorite(self, on: bool | None = None) -> tuple[bool, str]:
-        """Keep the current piece as a favorite, or stop (None = the other way)."""
-        art = self._current
+    def on_tv_is_favorite(self) -> bool:
+        """The state of Home Assistant's switch."""
+        art = self._on_tv
+        return art is not None and self.history.is_favorite(art.key)
+
+    def set_favorite(self, on: bool | None = None, *, on_tv: bool = False) -> tuple[bool, str]:
+        """Keep the current piece as a favorite, or stop (None = the other way).
+        `on_tv` means the piece Home Assistant shows, not the panel's: they differ
+        while no TV has taken the newest one."""
+        art = self._on_tv if on_tv else self._current
         if art is None:
             self._changed()                    # nothing to keep: put HA's switch back
             return False, "Nothing is showing yet"
@@ -258,9 +269,11 @@ class Gallery:
             # afterwards, so a long push can neither roll the daily target a day
             # forward nor push the scheduled change past its time. It is read after
             # the take(), so a schedule set since then wakes the loop once more.
-            slot_wait = (seconds_until(self.status.get("daily_time"), datetime.now())
+            replan = set(wanted) == {RESCHEDULE} and time.monotonic() < self._deadline
+            slot_wait = (seconds_until(self.status.get("daily_time"), datetime.now(),
+                                       **({"grace": 0} if replan else {}))
                          or max(60, self.status.get("interval_minutes") * 60))
-            deadline = time.monotonic() + slot_wait
+            self._deadline = time.monotonic() + slot_wait
             if LINK in wanted:
                 if self._show_link(str(wanted[LINK] or "")):
                     self._retry_at = None        # a pending retry would replace it
@@ -271,15 +284,15 @@ class Gallery:
                 self._remat()
             elif REPUSH in wanted:
                 self._repush()
-            elif RESCHEDULE in wanted:
+            elif replan:                     # else a change was due as well: make it
                 log.info("next change in %d min", round(slot_wait / 60))
             else:
                 self._scheduled_change()
             if self.retry_pending:
-                deadline = min(deadline, self._retry_at)
+                self._deadline = min(self._deadline, self._retry_at)
             if self.stop.is_set():
                 break
-            self.intents.wait(max(0.0, deadline - time.monotonic()))
+            self.intents.wait(max(0.0, self._deadline - time.monotonic()))
 
     @property
     def retry_pending(self) -> bool:
@@ -421,6 +434,7 @@ class Gallery:
 
     def _publish(self, art) -> None:
         """A piece is on a TV: record it as seen and tell the listeners (HA)."""
+        self._on_tv = art
         self.history.add(art.key)
         snapshot = self.snapshot()
         for listener in self.listeners:
