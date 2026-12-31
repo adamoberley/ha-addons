@@ -8,7 +8,7 @@
 # daily (or on your own interval); no automation needed. Paste a reframed.gallery
 # link into the panel to show one specific piece now.
 name: REFRAMED Gallery
-version: "0.9.0"
+version: "0.10.0"
 image: "ghcr.io/adamoberley/{arch}-addon-frame_gallery"
 slug: frame_gallery
 description: >-
@@ -45,7 +45,8 @@ map:
 homeassistant_api: true
 
 # MQTT (auto-detected from the Mosquitto app) powers the HA entities: a Current
-# Art sensor, Next and Hide buttons, Collection and Matte selects, a Show link text.
+# Art sensor and image, Next and Hide buttons, Collection, Color and Matte selects, a
+# Favorite switch, the schedule, a Show link text.
 services:
   - mqtt:want
 
@@ -56,6 +57,7 @@ options:
   daily_time: "04:00"
   source: "reframed"
   collection: "seasonal"
+  color: "any"
   hemisphere: "north"
   weather_entity: ""
   resolution: "3840x2160"
@@ -91,10 +93,13 @@ schema:
   # full public-domain catalogue (huge, but lots of non-painting objects).
   source: "list(reframed|artic)"
   # reframed only: which collection to pull. "seasonal" auto-tracks the date
-  # (Winter/Spring/Summer/Fall, December = Christmas); "weather" tracks your
+  # (Winter/Spring/Summer/Fall, December = Christmas); "favorites" is the pieces you
+  # kept with the heart (either source); "weather" tracks your
   # weather_entity's condition; "all" = whole catalogue; or a collection slug like
   # "by-the-sea", "golden-hour", "nocturnes-moonlight".
   collection: "str?"
+  # reframed only: narrow the collection to one of the site's colors.
+  color: "list(any|red|orange|gold|yellow|green|teal|blue|navy|purple|pink|earth|black|white|neutral)"
   # Hemisphere for "seasonal" (flips the calendar for the Southern hemisphere).
   hemisphere: "list(north|south)"
   # reframed "weather" collection: the HA weather entity to read, e.g.
@@ -127,8 +132,8 @@ schema:
   library_size: "int(0,1000)"
   # Don't repeat the last N pieces (0 = allow repeats).
   avoid_repeat_count: "int(0,5000)"
-  # Expose HA entities (Current Art sensor, Next/Hide buttons, Collection/Matte
-  # selects, Show link text) over MQTT discovery. Leave the MQTT fields blank to auto-detect the Mosquitto app.
+  # Expose HA entities (Current Art sensor and image, Next/Hide buttons, Favorite
+  # switch, Collection/Color/Matte selects, schedule, Show link text) over MQTT discovery. Leave the MQTT fields blank to auto-detect the Mosquitto app.
   enable_mqtt: "bool"
   mqtt_host: "str?"
   mqtt_port: "port"

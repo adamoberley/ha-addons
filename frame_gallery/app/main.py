@@ -65,14 +65,16 @@ def main() -> int:
     mqtt = MqttCtl(opts, app)
     app.listeners.append(mqtt.publish_current)
     app.image_listeners.append(mqtt.publish_image)
+    app.state_listeners.append(mqtt.publish_states)
     mqtt.start()
 
     httpd = server.make_server(app, port=SERVER_PORT,
                                debug=opts.log_level == "debug")
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
-    sched = (f"daily at {opts.daily_time}" if opts.daily_time
-             else f"every {opts.interval_minutes} min")
+    daily_time = app.status.get("daily_time")      # as last set, here or in HA
+    sched = (f"daily at {daily_time}" if daily_time
+             else f"every {app.status.get('interval_minutes')} min")
     library = opts.library_size or "every piece"
     log.info("ready: %dx%d to %s, %s (source=%s, collection=%s, fit=%s, keep on TV=%s); "
              "panel on :%d", opts.width, opts.height, ", ".join(hosts), sched,

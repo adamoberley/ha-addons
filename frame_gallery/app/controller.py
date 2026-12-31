@@ -14,6 +14,7 @@ Intents, highest priority first, when several arrive at once:
   NEXT    pick a fresh piece (also what "Never show this" asks for)
   REMAT   re-render the current piece with the new TV matte
   REPUSH  re-send the current image as-is
+  RESCHEDULE  only the schedule changed: work out the next slot again
 With no intent, a timeout changes the art only inside active_hours.
 """
 from __future__ import annotations
@@ -26,12 +27,15 @@ from datetime import datetime
 
 import gallery
 from imaging import fit_to_panel
-from schedule import seconds_until, within_active_hours
-from sources.reframed import ReframedSource, normalize_artwork_url
+from schedule import parse_daily_time, parse_interval, seconds_until, within_active_hours
+from sources.favorites import FavoritesSource
+from sources.reframed import ANY_COLOR, COLORS, ReframedSource, normalize_artwork_url
 
 log = logging.getLogger("frame-gallery")
 
 LINK, NEXT, REMAT, REPUSH = "link", "next", "remat", "repush"
+RESCHEDULE = "reschedule"
+FAVORITES = "favorites"             # the collection made of your own favorites
 # A scheduled change that found nothing (source down, every image damaged) is
 # tried again this soon instead of waiting a whole day for the next slot.
 RETRY_SECONDS = 15 * 60
@@ -98,6 +102,9 @@ class Gallery:
         self.stop = threading.Event()
         self.listeners: list = []           # callables(art, status_snapshot) after a show
         self.image_listeners: list = []     # callables() when the same piece is re-framed
+        self.state_listeners: list = []     # callables() when a setting or favorite changes
+        # The piece on show, whole, so it can be kept as a favorite.
+        self._current = None
         # monotonic time a failed scheduled change is due to be tried again
         self._retry_at: float | None = None
         # A piece rendered and pushed but taken by no TV: published (history,
@@ -112,8 +119,10 @@ class Gallery:
             title="", artist="", year="", medium="", movement="", credit="",
             source=opts.source, link="", key="",
             collection=opts.collection, showing_collection="", matte=opts.tv_matte,
+            color=opts.color if opts.color in COLORS else ANY_COLOR, showing_color="",
             tv_count=len(tvs), tv_ok=0,
-            interval_minutes=opts.interval_minutes, daily_time=opts.daily_time,
+            interval_minutes=history.setting("interval_minutes", opts.interval_minutes),
+            daily_time=history.setting("daily_time", opts.daily_time),
             library_size=opts.library_size,
         )
 
@@ -122,10 +131,20 @@ class Gallery:
         return self.source if isinstance(self.source, ReframedSource) else None
 
     def snapshot(self) -> dict:
-        """Status for the panel. The hidden count is read from the history
-        itself, so hides and un-hides racing from two threads can't leave it
-        stale."""
-        return {**self.status.snapshot(), "hidden_count": len(self.history.hidden)}
+        """Status for the panel. The counts are read from the history itself, so
+        changes racing from two threads can't leave them stale."""
+        status = self.status.snapshot()
+        return {**status, "hidden_count": len(self.history.hidden),
+                "favorite": self.history.is_favorite(status.get("key")),
+                "favorite_count": len(self.history.favorites)}
+
+    def _changed(self) -> None:
+        """A setting or a favorite changed: let Home Assistant know."""
+        for listener in self.state_listeners:
+            try:
+                listener()
+            except Exception:
+                log.exception("publishing a changed setting failed")
 
     # -- requests from the panel and HA (any thread; never block) -----------
 
@@ -146,7 +165,23 @@ class Gallery:
         log.info("hiding '%s' (%s) - %d hidden in total",
                  title, key, len(self.history.hidden))
         self.intents.request(NEXT)
+        self._changed()                        # a hidden piece is no longer a favorite
         return True, f"Hidden '{title}' - picking another"
+
+    def set_favorite(self, on: bool | None = None) -> tuple[bool, str]:
+        """Keep the current piece as a favorite, or stop (None = the other way)."""
+        art = self._current
+        if art is None:
+            self._changed()                    # nothing to keep: put HA's switch back
+            return False, "Nothing is showing yet"
+        if on is None:
+            on = not self.history.is_favorite(art.key)
+        self.history.set_favorite(art, on)
+        log.info("'%s' (%s) is %s favorite - %d in total", art.title, art.key,
+                 "a" if on else "no longer a", len(self.history.favorites))
+        self._changed()
+        return True, (f"'{art.title}' is a favorite" if on
+                      else f"'{art.title}' is no longer a favorite")
 
     def unhide_all(self) -> tuple[bool, str]:
         count = self.history.unhide_all()
@@ -170,6 +205,38 @@ class Gallery:
         self.status.update(collection=slug)
         self.intents.request(NEXT)
 
+    def set_color(self, name: str) -> bool:
+        """Narrow the collection to a colour ("any" = don't), and pick again."""
+        color = name.strip().lower()
+        if color != ANY_COLOR and color not in COLORS:
+            return False
+        if self.reframed is not None:
+            self.reframed.color_override = color
+        self.status.update(color=color)
+        self.intents.request(NEXT)
+        self._changed()
+        return True
+
+    def set_interval(self, raw) -> bool:
+        """Minutes between changes. Used while there is no daily time."""
+        minutes = parse_interval(raw)
+        if minutes is not None:
+            self.history.set_setting("interval_minutes", minutes, self.opts.interval_minutes)
+            self.status.update(interval_minutes=minutes)
+            self.intents.request(RESCHEDULE)
+        self._changed()
+        return minutes is not None
+
+    def set_daily_time(self, raw) -> bool:
+        """The daily switch time as HH:MM; "off" goes by the interval instead."""
+        at = parse_daily_time(raw)
+        if at is not None:
+            self.history.set_setting("daily_time", at, self.opts.daily_time)
+            self.status.update(daily_time=at)
+            self.intents.request(RESCHEDULE)
+        self._changed()
+        return at is not None
+
     def set_matte(self, matte_id: str) -> None:
         matte = matte_id or "none"
         for tv in self.tvs:
@@ -184,15 +251,16 @@ class Gallery:
         The first pass runs at once, so a restart doubles as "show now"
         (inside active_hours)."""
         while not self.stop.is_set():
-            # Fix the next slot BEFORE doing work and sleep only what's left of it
-            # afterwards, so a long push can neither roll the daily target a day
-            # forward nor push the scheduled change past its time.
-            slot_wait = (seconds_until(self.opts.daily_time, datetime.now())
-                         or self.opts.interval_seconds)
-            deadline = time.monotonic() + slot_wait
             wanted = self.intents.take()
             if self.stop.is_set():           # shutdown raced the take(); don't start work
                 break
+            # Fix the next slot BEFORE doing work and sleep only what's left of it
+            # afterwards, so a long push can neither roll the daily target a day
+            # forward nor push the scheduled change past its time. It is read after
+            # the take(), so a schedule set since then wakes the loop once more.
+            slot_wait = (seconds_until(self.status.get("daily_time"), datetime.now())
+                         or max(60, self.status.get("interval_minutes") * 60))
+            deadline = time.monotonic() + slot_wait
             if LINK in wanted:
                 if self._show_link(str(wanted[LINK] or "")):
                     self._retry_at = None        # a pending retry would replace it
@@ -203,6 +271,8 @@ class Gallery:
                 self._remat()
             elif REPUSH in wanted:
                 self._repush()
+            elif RESCHEDULE in wanted:
+                log.info("next change in %d min", round(slot_wait / 60))
             else:
                 self._scheduled_change()
             if self.retry_pending:
@@ -253,12 +323,19 @@ class Gallery:
         return self._busy("changing the art", self._do_cycle)
 
     def _do_cycle(self) -> bool:
-        art, data = gallery.pick(self.opts, self.history, self.source)
+        source = self.source
+        if str(self.status.get("collection")).strip().lower() == FAVORITES:
+            if self.history.favorites:
+                source = FavoritesSource(self.history)
+            else:
+                log.warning("no favorites yet - showing something else until there are")
+        art, data = gallery.pick(self.opts, self.history, source)
         if not art:
             return self._fail("no artwork found (try a broader query or collection)")
         # The pool this piece came from, not whatever the collection is by now.
         # A change no TV took is a failed change: a scheduled one is retried.
-        return self._show(art, data, collection=getattr(self.source, "last_pool", ""))
+        return self._show(art, data, collection=getattr(source, "last_pool", ""),
+                          color=getattr(source, "last_color", ""))
 
     def _show_link(self, page_url: str) -> bool:
         """Show one specific reframed.gallery piece. You asked for it by name, so
@@ -321,16 +398,18 @@ class Gallery:
             self._publish(art)
             self._retry_at = None
 
-    def _show(self, art, data: bytes, link: str = "", collection: str = "") -> bool:
+    def _show(self, art, data: bytes, link: str = "", collection: str = "",
+              color: str = "") -> bool:
         """Render + push one resolved artwork and publish it everywhere. False
         when there are TVs and none took it: the piece then stays out of the
         no-repeat history (nobody saw it) and Home Assistant keeps showing what
         is really on the TV."""
         ok = self._render_and_push(data)
+        self._current = art
         self.status.update(title=art.title, artist=art.artist, credit=art.credit,
                            year=art.year, medium=art.medium, movement=art.movement,
                            source=art.source, link=link, key=art.key,
-                           showing_collection=collection)
+                           showing_collection=collection, showing_color=color)
         log.info("showing '%s' by %s (%s) -> %d/%d TV(s)",
                  art.title, art.artist, art.credit, ok, len(self.tvs))
         if self.tvs and not ok:

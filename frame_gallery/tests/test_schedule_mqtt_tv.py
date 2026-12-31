@@ -6,6 +6,7 @@ Run from the repo root: ``python -m pytest frame_gallery/tests``
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime
 from io import BytesIO
@@ -66,6 +67,10 @@ def test_discovery_keeps_the_entity_ids_existing_installs_have():
         "homeassistant/select/reframed_gallery/matte/config": "reframed_gallery_matte",
         "homeassistant/text/reframed_gallery/link/config": "reframed_gallery_show_link",
         "homeassistant/button/reframed_gallery/hide/config": "reframed_gallery_hide",
+        "homeassistant/switch/reframed_gallery/favorite/config": "reframed_gallery_favorite",
+        "homeassistant/select/reframed_gallery/color/config": "reframed_gallery_color",
+        "homeassistant/number/reframed_gallery/interval/config": "reframed_gallery_interval",
+        "homeassistant/text/reframed_gallery/daily_time/config": "reframed_gallery_daily_time",
     }
     for c in configs.values():
         assert c["object_id"] == c["unique_id"]
@@ -83,7 +88,8 @@ def test_no_matte_is_never_offered_to_ha_as_none():
 class FakeApp:
     def __init__(self):
         self.calls = []
-        self.status = Status(collection="seasonal", matte="none")
+        self.status = Status(collection="seasonal", matte="none", color="any",
+                             interval_minutes=1440, daily_time="04:00", favorite=False)
         self.preview_path = "/nonexistent/last.jpg"
 
     def show_next(self):
@@ -92,6 +98,25 @@ class FakeApp:
     def hide_current(self):
         self.calls.append("hide")
         return True, "hidden"
+
+    def snapshot(self):
+        return self.status.snapshot()
+
+    def set_favorite(self, on):
+        self.calls.append(("favorite", on))
+        return True, "kept"
+
+    def set_color(self, color):
+        self.calls.append(("color", color))
+        return True
+
+    def set_interval(self, minutes):
+        self.calls.append(("interval", minutes))
+        return True
+
+    def set_daily_time(self, at):
+        self.calls.append(("daily", at))
+        return True
 
     def set_collection(self, slug):
         self.calls.append(("collection", slug))
@@ -155,7 +180,40 @@ def test_connect_announces_everything_and_publishes_current_selects(ctl):
     assert sum(t.endswith("/config") for t in topics) == len(mqtt_ctl.ENTITIES)
     assert (mqtt_ctl.MATTE_STATE, "off") in client.published
     assert (mqtt_ctl.SEL_STATE, "seasonal") in client.published
-    assert len(client.subscribed) == 5
+    assert {t for t, _ in client.subscribed} == {
+        c["command_topic"] for _, c in mqtt_ctl.discovery_messages() if "command_topic" in c}
+
+
+def test_the_new_controls_reach_the_gallery(ctl):
+    for topic, payload in ((mqtt_ctl.FAV_CMD, "ON"), (mqtt_ctl.FAV_CMD, "OFF"),
+                           (mqtt_ctl.FAV_CMD, "maybe"), (mqtt_ctl.COLOR_CMD, "blue"),
+                           (mqtt_ctl.INTERVAL_CMD, "90"), (mqtt_ctl.DAILY_CMD, "off")):
+        ctl._on_message(None, None, message(topic, payload))
+    assert ctl.app.calls == [("favorite", True), ("favorite", False), ("color", "blue"),
+                             ("interval", "90"), ("daily", "off")]
+
+
+def test_every_published_state_is_one_ha_accepts(ctl):
+    """HA drops a state that isn't among a select's options or doesn't match a
+    text's pattern, and an empty retained payload only clears the topic."""
+    configs = {c["state_topic"]: c for _, c in mqtt_ctl.discovery_messages()
+               if "state_topic" in c}
+    for daily in ("04:00", "4:00", "", "4am"):        # as typed into the app's option
+        ctl.app.status.update(daily_time=daily, favorite=True)
+        ctl.client.published.clear()
+        ctl.publish_states()
+        sent = dict(ctl.client.published)
+        assert sent[mqtt_ctl.FAV_STATE] == "ON"
+        assert sent[mqtt_ctl.COLOR_STATE] in configs[mqtt_ctl.COLOR_STATE]["options"]
+        assert 1 <= int(sent[mqtt_ctl.INTERVAL_STATE]) <= 1440
+        assert re.match(configs[mqtt_ctl.DAILY_STATE]["pattern"], sent[mqtt_ctl.DAILY_STATE])
+    assert sent[mqtt_ctl.DAILY_STATE] == "off"
+
+
+def test_the_color_choices_match_the_app_option():
+    from sources.reframed import COLORS
+    config = (Path(__file__).resolve().parents[1] / "config.yaml").read_text(encoding="utf-8")
+    assert f'color: "list({"|".join(["any", *COLORS])})"' in config
 
 
 def test_every_collection_the_app_picks_by_itself_is_offered():

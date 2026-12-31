@@ -50,7 +50,8 @@ than waiting a day.
 | Option | Default | What it does |
 | --- | --- | --- |
 | **Art source** (`source`) | `reframed` | `reframed` = reframed.gallery's curated, Frame-ready public-domain set (recommended); `artic` = the Art Institute of Chicago's full CC0 catalogue. |
-| **Collection** (`collection`) | `seasonal` | reframed only. `seasonal` auto-tracks the date; `weather` tracks the weather entity below; `all` = whole catalogue; or a slug like `by-the-sea`, `golden-hour`, `nocturnes-moonlight`. |
+| **Collection** (`collection`) | `seasonal` | reframed only. `seasonal` auto-tracks the date; `weather` tracks the weather entity below; `all` = whole catalogue; `favorites` = the pieces you kept (either source); or a slug like `by-the-sea`, `golden-hour`, `nocturnes-moonlight`. |
+| **Color** (`color`) | `any` | reframed only. Narrow the collection to one of the site's colors: `red`, `orange`, `gold`, `yellow`, `green`, `teal`, `blue`, `navy`, `purple`, `pink`, `earth`, `black`, `white`, `neutral`. See *Matching a color*. |
 | **Hemisphere** | `north` | Flips the `seasonal` calendar for the Southern hemisphere. |
 | **Weather entity** (`weather_entity`) | *(blank)* | For the `weather` collection — an HA `weather.*` entity (e.g. `weather.home`). Its condition picks a matching collection; unknown conditions fall back to the season. |
 | **Art search** (`query`) | *(blank)* | Free-text search that shapes the collection: `landscape`, `impressionism`, `ukiyo-e`, `Monet`… Blank = the whole collection. |
@@ -72,9 +73,9 @@ The sidebar **REFRAMED Gallery** panel shows the current piece with its full
 details (title · artist · year · medium · movement, with Wikipedia links), a
 status pill with how many TVs were reached and when art last changed, chips for
 the collection (with what `seasonal`/`weather` resolved to, e.g. *seasonal ·
-fall*), and three buttons: **Show next** (pick a new piece), **Re-push to TV**
-(re-send the current one, handy if a TV was off or got switched away) and
-**Never show this** (below).
+fall*), and four buttons: **Show next** (pick a new piece), **Re-push to TV**
+(re-send the current one, handy if a TV was off or got switched away),
+**Favorite** and **Never show this** (both below).
 
 ## Showing one specific piece
 
@@ -112,6 +113,45 @@ actions:
     data:
       value: https://www.reframed.gallery/robert-kelsey/the-golf-links-north-berwick
 ```
+
+## Favorites
+
+Press the heart (**Favorite**) on the panel, or turn on the **Favorite** switch in Home
+Assistant, to keep the piece that's showing. Press it again to let it go.
+
+Set **Collection** to `favorites` to show only the pieces you kept. That works with
+either art source, and with no-repeat memory: once every favorite has been shown, the
+one shown longest ago comes back. Until you have a favorite, `favorites` shows seasonal
+art. A favorite is never skipped by the keyword filter, and hiding it takes it out.
+
+Favorites are kept in the app's `/data`, so they survive restarts and updates.
+
+```yaml
+# Only favorites while guests are here
+triggers:
+  - trigger: state
+    entity_id: input_boolean.guests
+    to: "on"
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.reframed_gallery_collection
+    data:
+      option: favorites
+```
+
+## Matching a color
+
+**Color** narrows whatever collection is chosen to one of reframed.gallery's 14 colors:
+*impressionists* in *blue*, say. It is a **Color** select in Home Assistant and an app
+option. `any` turns it off.
+
+- A small collection may have nothing in a color. It is then shown in any color, and
+  the panel says so.
+- The site lists a color on up to about 40 pages, which the app reads slowly to be
+  polite, so the first change after picking a color can take a minute. The pages are
+  remembered for a day.
+- It doesn't apply to `favorites` or to the Art Institute source.
 
 ## Retiring a piece you don't want
 
@@ -174,11 +214,21 @@ exposes these over MQTT discovery:
 - **Collection** select — switch live between `seasonal`, `weather`, `all` and
   reframed.gallery's collections (except `unveiled`, its nudes, which you can still
   type into the app's Collection option). Your keyword filter applies to all of them.
+- **Color** select — narrow the collection to one color (`any` = off).
+- **Favorite** switch — on while the piece that's showing is a favorite; turn it on or
+  off to keep it or let it go.
+- **Change interval** number and **Daily switch time** text — the schedule. The daily
+  time is `HH:MM`, or `off` to go by the interval. Changing either changes the art at
+  the new time, not right away.
 - **Matte** select — switch the TV-rendered matte live (`off` = no TV matte).
 - **Show link** text — set a reframed.gallery artwork URL to put that exact piece
   on the TV now.
 - **Hide current art** button — retire the piece that's showing (it never comes
   back) and put a fresh one up.
+
+**After a restart**, the schedule you set from Home Assistant stays, unless you have since
+changed the same setting in the app's options: whichever was changed last wins.
+Collection, Color and Matte go back to the app's options.
 
 ## TV-rendered mattes
 

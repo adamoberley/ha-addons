@@ -18,6 +18,26 @@ def _hhmm(text: str) -> tuple[int, int]:
     return hh, mm
 
 
+def parse_interval(raw) -> int | None:
+    """Minutes between changes (1-1440, as in the app's option), or None."""
+    try:
+        minutes = float(str(raw).strip())
+    except ValueError:
+        return None
+    return int(minutes) if minutes.is_integer() and 1 <= minutes <= 1440 else None
+
+
+def parse_daily_time(raw) -> str | None:
+    """"HH:MM"; "" for no daily time ("off" or blank); None if it is neither."""
+    text = str(raw or "").strip().lower()
+    if text in ("", "off"):
+        return ""
+    try:
+        return "{:02d}:{:02d}".format(*_hhmm(text))
+    except ValueError:
+        return None
+
+
 def within_active_hours(spec: str, now: datetime) -> bool:
     """True if `now` is inside an "HH:MM-HH:MM" window (which may cross
     midnight). Blank, malformed or zero-length windows mean always on."""

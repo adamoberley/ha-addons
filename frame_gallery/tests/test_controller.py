@@ -32,7 +32,7 @@ def jpeg(color=(10, 120, 200)) -> bytes:
 def options(**overrides):
     base = dict(
         tv_matte="none", source="artic", collection="seasonal", hemisphere="north",
-        weather_entity="", query="", interval_minutes=1440, interval_seconds=86400,
+        weather_entity="", query="", interval_minutes=1440, color="any",
         daily_time="04:00", library_size=1, active_hours="", fit="crop",
         width=32, height=18, mat_color="#141414", public_domain_only=True,
         exclude_keywords=())
@@ -130,7 +130,7 @@ def test_a_manual_action_does_not_cancel_a_pending_retry(tmp_path):
 
 
 def test_the_retry_is_cleared_once_it_runs(tmp_path):
-    app = make(tmp_path, arts=(), daily_time="", interval_seconds=6 * 3600)
+    app = make(tmp_path, arts=(), daily_time="", interval_minutes=6 * 60)
     one_pass(app)
     app.source.arts = [art(1)]
     assert one_pass(app) == [pytest.approx(6 * 3600, abs=5)]   # retry ran and worked
@@ -140,7 +140,7 @@ def test_the_retry_is_cleared_once_it_runs(tmp_path):
 def test_time_spent_working_comes_off_the_wait(tmp_path, monkeypatch):
     clock = iter([1000.0, 1400.0])                      # before work, after work
     monkeypatch.setattr(controller_mod.time, "monotonic", lambda: next(clock))
-    app = make(tmp_path, daily_time="", interval_seconds=3600)
+    app = make(tmp_path, daily_time="", interval_minutes=60)
     app.status.update = lambda **kw: None               # keep time.time() out of it
     assert one_pass(app) == [3200.0]
 
@@ -160,7 +160,7 @@ def test_shutdown_after_taking_requests_starts_no_work(tmp_path):
 
 
 def test_a_good_scheduled_change_waits_for_the_next_slot(tmp_path):
-    app = make(tmp_path, daily_time="", interval_seconds=6 * 3600)
+    app = make(tmp_path, daily_time="", interval_minutes=6 * 60)
     assert one_pass(app) == [pytest.approx(6 * 3600, abs=5)]
 
 
@@ -355,3 +355,136 @@ def test_the_collection_shown_is_the_pool_the_piece_came_from(tmp_path):
     app = make(tmp_path, source=src)
     one_pass(app)
     assert app.status.get("showing_collection") == "fall"
+
+
+# --- favorites -------------------------------------------------------------
+
+def test_a_favorite_needs_something_showing(tmp_path):
+    app = make(tmp_path)
+    assert app.set_favorite(True) == (False, "Nothing is showing yet")
+
+
+def test_favoriting_toggles_tells_ha_and_survives_a_restart(tmp_path):
+    app = make(tmp_path, arts=[art(1)])
+    told = []
+    app.state_listeners.append(lambda: told.append(app.snapshot()["favorite"]))
+    one_pass(app)
+    assert app.set_favorite()[0] and app.snapshot()["favorite_count"] == 1
+    assert state_mod.History(100).favorite_arts() == [art(1)]
+    assert app.set_favorite()[0] and app.snapshot()["favorite_count"] == 0
+    assert told == [True, False]
+    assert state_mod.History(100).favorite_arts() == []
+
+
+def test_the_favorites_collection_shows_only_favorites_and_keeps_going(tmp_path):
+    app = make(tmp_path, arts=[art(n) for n in range(1, 9)])
+    for n in (3, 5):
+        app.history.set_favorite(art(n), True)
+    app.set_collection("favorites")
+    shown = []
+    for _ in range(4):                       # more changes than there are favorites
+        app.show_next()
+        one_pass(app)
+        shown.append(app.status.get("key"))
+    assert set(shown[:2]) == {"artic:3", "artic:5"}
+    assert shown[2:] == shown[:2]            # then the longest-ago one again
+    assert app.status.get("showing_collection") == "favorites"
+
+
+def test_a_favorite_passes_the_keyword_filter(tmp_path):
+    piece = art(1)
+    piece.tags = "a storm at sea"
+    app = make(tmp_path, arts=[piece], exclude_keywords=("storm",), collection="favorites")
+    app.history.set_favorite(piece, True)
+    one_pass(app)
+    assert app.status.get("key") == "artic:1"
+
+
+def test_no_favorites_yet_still_changes_the_art(tmp_path):
+    app = make(tmp_path, arts=[art(1)], collection="favorites")
+    one_pass(app)
+    assert app.status.get("key") == "artic:1" and not app.retry_pending
+
+
+def test_hiding_a_favorite_takes_it_out(tmp_path):
+    app = make(tmp_path, arts=[art(1), art(2)])
+    one_pass(app)
+    key = app.status.get("key")
+    app.set_favorite(True)
+    app.hide_current()
+    assert not app.history.is_favorite(key) and app.history.is_hidden(key)
+
+
+# --- the schedule from Home Assistant --------------------------------------
+
+def test_a_new_schedule_moves_the_next_change_without_changing_the_art(tmp_path):
+    app = make(tmp_path)
+    one_pass(app)
+    shown = list(app.tvs[0].pushes)
+    assert app.set_daily_time("off") and app.set_interval("90")
+    [wait] = one_pass(app)
+    assert 90 * 60 - 5 <= wait <= 90 * 60
+    assert app.tvs[0].pushes == shown
+
+
+def test_a_schedule_set_while_the_loop_reads_it_is_not_missed(tmp_path):
+    """The new time must be used even if it lands between the loop's steps."""
+    app = make(tmp_path, daily_time="", interval_minutes=1440)
+    one_pass(app)
+    take = app.intents.take
+
+    def take_then_set():
+        wanted = take()
+        app.intents.take = take
+        app.set_interval(30)
+        return wanted
+
+    app.intents.take = take_then_set
+    app.show_next()
+    waits = []
+
+    def wait(timeout):
+        waits.append(timeout)
+        if len(waits) == 1 and app.intents._wake.is_set():
+            return                          # woken at once: go round again
+        app.stop.set()
+
+    app.intents.wait = wait
+    app.run()
+    assert waits[-1] <= 30 * 60
+
+
+@pytest.mark.parametrize("bad", ["0", "1441", "12.5", "soon", ""])
+def test_a_bad_interval_is_refused(tmp_path, bad):
+    app = make(tmp_path)
+    assert not app.set_interval(bad)
+    assert app.status.get("interval_minutes") == 1440 and app.intents.take() == {}
+
+
+@pytest.mark.parametrize("bad", ["24:00", "4pm", "12:60", "1200"])
+def test_a_bad_daily_time_is_refused(tmp_path, bad):
+    app = make(tmp_path)
+    assert not app.set_daily_time(bad)
+    assert app.status.get("daily_time") == "04:00" and app.intents.take() == {}
+
+
+def test_the_schedule_survives_a_restart_until_the_option_changes(tmp_path):
+    app = make(tmp_path)
+    app.set_daily_time("7:30")
+    app.set_interval(45)
+    again = make(tmp_path)
+    assert (again.status.get("daily_time"), again.status.get("interval_minutes")) == ("07:30", 45)
+    changed = make(tmp_path, daily_time="06:00")      # edited in the app's options since
+    assert (changed.status.get("daily_time"), changed.status.get("interval_minutes")) \
+        == ("06:00", 45)
+
+
+# --- colour ----------------------------------------------------------------
+
+def test_a_color_change_switches_the_source_and_picks_again(tmp_path):
+    src = ReframedSource()
+    app = make(tmp_path, source=src)
+    assert app.set_color("Blue") and src.color_override == "blue"
+    assert app.status.get("color") == "blue"
+    assert app.intents.take() == {controller_mod.NEXT: None}
+    assert not app.set_color("mauve") and app.status.get("color") == "blue"
