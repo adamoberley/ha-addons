@@ -8,7 +8,7 @@
 # daily (or on your own interval); no automation needed. Paste a reframed.gallery
 # link into the panel to show one specific piece now.
 name: REFRAMED Gallery
-version: "0.10.0"
+version: "0.11.0"
 image: "ghcr.io/adamoberley/{arch}-addon-frame_gallery"
 slug: frame_gallery
 description: >-

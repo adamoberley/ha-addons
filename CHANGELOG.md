@@ -1,5 +1,14 @@
 # Changelog
 
+## REFRAMED Gallery 0.11.0 — 2027-01-01
+
+- **New Art source sensor**: whether the app is set to `reframed` or `artic`, so a
+  dashboard can show only the controls that source uses. It follows the app's setting,
+  not the piece that's showing, so a favorite from the other source doesn't change it.
+
+Contributed by @Interstellar0verdrive
+([#44](https://github.com/adamoberley/ha-addons/pull/44)).
+
 ## REFRAMED Gallery 0.10.0 — 2026-12-30
 
 - **Favorites.** Press the heart on the panel, or turn on the new Favorite switch in
