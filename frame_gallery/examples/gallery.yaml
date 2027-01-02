@@ -1,0 +1,295 @@
+# REFRAMED Gallery — Gallery dashboard view (community-contributed example)
+#
+# Home Assistant native cards only; no custom cards to install.
+#
+# Requires:
+#   - REFRAMED Gallery 0.11.0 or later, for sensor.reframed_gallery_art_source, with
+#     its MQTT entities in Home Assistant.
+#   - Home Assistant 2026.10 or later, for template visibility conditions.
+# No helper, script or additional automation is required.
+#
+# Installation: this file is one complete view. Open a dashboard, choose Edit, add a
+# view, switch its dialog to "Edit in YAML" (three-dot menu), replace everything there
+# with this file and save. Check the entity IDs against your installation if Home
+# Assistant assigned different names.
+#
+# The configured art source decides which controls are shown: Reframed has Collection,
+# Color and Show link; ARTIC (Art Institute of Chicago) has all artwork or favorites.
+# When the sensor is missing, unknown or unavailable, the view assumes Reframed.
+# Do not confuse the configured source with the source/credit of the current artwork.
+#
+# Comments may be removed when Home Assistant saves the YAML via the UI.
+#
+# GALLERY — Home Assistant native cards only.
+# Uses a Sections layout; no custom frontend cards or helpers are required.
+title: Gallery
+path: gallery
+icon: ''
+type: sections
+sections:
+  # Artwork preview, metadata, actions and description.
+  - type: grid
+    column_span: 2
+    # Keeps Browse and Settings stacked beside the artwork when there are three columns.
+    row_span: 8
+    cards:
+      - type: vertical-stack
+        grid_options:
+          columns: full
+          rows: auto
+        cards:
+          - type: picture-entity
+            entity: image.reframed_gallery_current_art_image
+            show_name: false
+            show_state: false
+            aspect_ratio: '16:9'
+            fit_mode: contain
+            tap_action:
+              action: more-info
+          - type: markdown
+            text_only: true
+            entity_id: sensor.reframed_gallery_current_art
+            content: >
+              {% set art = 'sensor.reframed_gallery_current_art' %}
+
+              {% set available = has_value(art) %}
+
+              {% set artist = state_attr(art, 'artist') %}
+
+              {% set details = [state_attr(art, 'year'), state_attr(art,
+              'medium'), state_attr(art, 'movement')] | reject('none') |
+              reject('equalto', '') | list %}
+
+              {% set credit = state_attr(art, 'credit') %}
+
+              {{ '## ' ~ states(art) if available else '## No artwork
+              available' }}
+
+
+              {{ '**' ~ artist ~ '**' if available and artist else '' }}
+
+
+              {{ details | join(' · ') if available and details else '' }}
+
+
+              {{ '*Source: ' ~ credit ~ '*' if available and credit else ''
+              }}
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+              - type: button
+                entity: button.reframed_gallery_next
+                name: Next
+                icon: mdi:skip-next
+                icon_height: 28px
+                color: var(--primary-text-color)
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.reframed_gallery_next
+                hold_action:
+                  action: none
+              # Two versions of the same button: a filled red heart for a favorite, an outline otherwise.
+              # The outline one has no entity, or Home Assistant would ignore its color while off.
+              - type: button
+                entity: switch.reframed_gallery_favorite
+                name: Favorite
+                icon: mdi:heart
+                color: red
+                icon_height: 28px
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: none
+                visibility:
+                  - condition: state
+                    entity: switch.reframed_gallery_favorite
+                    state: 'on'
+              - type: button
+                name: Favorite
+                icon: mdi:heart-outline
+                icon_height: 28px
+                color: var(--primary-text-color)
+                tap_action:
+                  action: perform-action
+                  perform_action: switch.toggle
+                  target:
+                    entity_id: switch.reframed_gallery_favorite
+                hold_action:
+                  action: none
+                visibility:
+                  - condition: state
+                    entity: switch.reframed_gallery_favorite
+                    state_not: 'on'
+              - type: button
+                entity: button.reframed_gallery_hide_current_art
+                name: Never show
+                icon: mdi:eye-off-outline
+                icon_height: 28px
+                color: var(--primary-text-color)
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.reframed_gallery_hide_current_art
+                  confirmation:
+                    text: >-
+                      Hide this artwork from future selections and show
+                      another?
+                hold_action:
+                  action: none
+      - type: markdown
+        text_only: true
+        entity_id: sensor.reframed_gallery_current_art
+        show_empty: false
+        content: >
+          {% set description =
+          state_attr('sensor.reframed_gallery_current_art', 'description')
+          %}
+
+          {{ ('### About the artwork' ~ '\n\n' ~ description) if description
+          else '' }}
+        visibility:
+          - condition: template
+            value_template: >-
+              {{ (state_attr('sensor.reframed_gallery_current_art',
+              'description') or '') | trim | length > 0 }}
+        grid_options:
+          columns: full
+          rows: auto
+  # Browse. The configured source, not the current artwork credit, controls visibility.
+  - type: grid
+    background:
+      color: grey
+      opacity: 20
+    cards:
+      # Reframed browsing, including fallback when the source sensor is missing.
+      # Collection and color are independent MQTT selections; Show link is sent on Enter.
+      - type: vertical-stack
+        visibility:
+          - condition: template
+            value_template: '{{ states(''sensor.reframed_gallery_art_source'') != ''artic'' }}'
+        grid_options:
+          columns: full
+          rows: auto
+        cards:
+          - type: markdown
+            text_only: true
+            content: |
+              ## Browse
+              Reframed
+
+              {{ '*Source sensor unavailable — assuming Reframed.*'
+                 if states('sensor.reframed_gallery_art_source') != 'reframed' else '' }}
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: select.reframed_gallery_collection
+                name: Collection
+              - entity: select.reframed_gallery_color
+                name: Color
+              - type: section
+                label: Show a specific artwork
+              - entity: text.reframed_gallery_show_link
+                name: Reframed link
+          - type: markdown
+            text_only: true
+            content: |
+              {{ 'Color filtering does not apply to favorites.'
+                 if is_state('select.reframed_gallery_collection', 'favorites')
+                 else 'Select a color to narrow the current collection.'
+                 if is_state('select.reframed_gallery_color', 'any')
+                 else 'If no artwork matches the selected color, the gallery falls back to any color.' }}
+
+              Paste an artwork URL and press Enter.
+      # ARTIC-specific browse controls (all artwork / favorites).
+      # This branch requires the configured source sensor and still needs end-to-end testing.
+      - type: vertical-stack
+        visibility:
+          - condition: state
+            entity: sensor.reframed_gallery_art_source
+            state: artic
+        grid_options:
+          columns: full
+          rows: auto
+        cards:
+          - type: markdown
+            text_only: true
+            content: |
+              ## Browse
+              Art Institute of Chicago
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - type: button
+                name: All artwork
+                icon: mdi:image-multiple-outline
+                action_name: Browse
+                tap_action:
+                  action: perform-action
+                  perform_action: select.select_option
+                  target:
+                    entity_id: select.reframed_gallery_collection
+                  data:
+                    option: all
+              - type: button
+                name: Favorites
+                icon: mdi:heart-outline
+                action_name: Browse
+                tap_action:
+                  action: perform-action
+                  perform_action: select.select_option
+                  target:
+                    entity_id: select.reframed_gallery_collection
+                  data:
+                    option: favorites
+          - type: markdown
+            text_only: true
+            content: >
+              {{ 'Browsing favorites. If none are saved, the gallery falls
+              back to the museum catalogue.'
+                 if is_state('select.reframed_gallery_collection', 'favorites')
+                 else 'Browsing the Art Institute of Chicago catalogue.' }}
+  # Common settings for either source. Native TV matte is not simulated in the preview.
+  # A section of its own, so it sits next to Browse when there are two columns.
+  - type: grid
+    background:
+      color: grey
+      opacity: 20
+    cards:
+      - type: vertical-stack
+        grid_options:
+          columns: full
+          rows: auto
+        cards:
+          - type: markdown
+            text_only: true
+            content: '## Settings'
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - type: section
+                label: Appearance
+              - entity: select.reframed_gallery_matte
+                name: Matte
+              - type: section
+                label: Schedule
+              - entity: text.reframed_gallery_daily_switch_time
+                name: Daily time
+              - entity: number.reframed_gallery_change_interval
+                name: Interval
+          - type: markdown
+            text_only: true
+            content: >
+              {{ "Matte: Off uses the gallery's image fitting settings."
+                 if is_state('select.reframed_gallery_matte', 'off')
+                 else 'Matte: The TV renders the selected matte. Unsupported mattes may fall back to Off.' }}
+
+              {{ 'Schedule: Interval mode is active. Set a daily time
+              (HH:MM) to switch once a day.'
+                 if is_state('text.reframed_gallery_daily_switch_time', 'off')
+                 else 'Schedule: Set the daily time to `off` to use the interval instead.' }}
+max_columns: 3
+cards: []

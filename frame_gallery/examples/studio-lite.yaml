@@ -1,0 +1,1857 @@
+# REFRAMED Gallery — Studio Lite dashboard view (community-contributed example)
+#
+# Native cards styled with card-mod.
+#
+# Requires:
+#   - REFRAMED Gallery 0.11.0 or later, for sensor.reframed_gallery_art_source, with
+#     its MQTT entities in Home Assistant.
+#   - Home Assistant 2026.10 or later, for template visibility conditions.
+#   - card-mod: https://github.com/thomasloven/lovelace-card-mod
+# No helper, script or additional automation is required.
+#
+# Installation: this file is one complete view. Open a dashboard, choose Edit, add a
+# view, switch its dialog to "Edit in YAML" (three-dot menu), replace everything there
+# with this file and save. Check the entity IDs against your installation if Home
+# Assistant assigned different names.
+#
+# The configured art source decides which controls are shown: Reframed has Collection,
+# Color and Show link; ARTIC (Art Institute of Chicago) has all artwork or favorites.
+# When the sensor is missing, unknown or unavailable, the view assumes Reframed.
+# Do not confuse the configured source with the source/credit of the current artwork.
+#
+# Comments may be removed when Home Assistant saves the YAML via the UI.
+#
+# STUDIO LITE — native cards + card-mod. No Mushroom, Bubble Card or Layout-card.
+title: Studio Lite
+path: studio-lite
+icon: ''
+type: panel
+cards:
+  - type: vertical-stack
+    cards:
+      # Artwork layout: one column by default; two columns when the content container is wide enough.
+      # In the wide layout only, the description scrolls within the artwork/toolbar height.
+      # The bottom fade is progressive enhancement for browsers supporting scroll-driven animations.
+      - type: custom:mod-card
+        card_mod:
+          style:
+            .: |
+              ha-card {
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                border-radius: 0;
+                box-sizing: border-box;
+                min-width: 0;
+              }
+              ha-card {
+                width: 100%;
+                max-width: 1800px;
+                margin: 0 auto;
+                padding: clamp(14px, 2.2vw, 36px);
+                container-type: inline-size;
+                container-name: studio-layout;
+              }
+            hui-horizontal-stack-card $: >
+              #root {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) !important;
+                align-items: start !important;
+                gap: 26px !important;
+                --studio-info-height: auto;
+                --studio-description-flex: 0 0 auto;
+                --studio-description-overflow: visible;
+                --studio-description-overscroll: auto;
+                --studio-description-animation: none;
+              }
+
+              #root > * { width: 100% !important; min-width: 0 !important;
+              margin: 0 !important; }
+
+              @container studio-layout (min-width: 1120px) {
+                #root {
+                  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) !important;
+                  gap: 32px !important;
+                  --studio-info-height: 100%;
+                  --studio-description-flex: 1 1 0;
+                  --studio-description-overflow: auto;
+                  --studio-description-overscroll: contain;
+                  --studio-description-animation: gallery-description-fade 1s linear both;
+                }
+                /* The left column alone determines the grid row height. */
+                #root > :nth-child(2) {
+                  contain: size;
+                  align-self: stretch !important;
+                  min-height: 0 !important;
+                }
+                #root > :nth-child(2) > * { height: 100%; min-height: 0; }
+              }
+        card:
+          type: horizontal-stack
+          cards:
+            - type: vertical-stack
+              cards:
+                - type: picture-entity
+                  entity: image.reframed_gallery_current_art_image
+                  show_name: false
+                  show_state: false
+                  aspect_ratio: '16:9'
+                  fit_mode: contain
+                  tap_action:
+                    action: more-info
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border: none !important;
+                        border-radius: 8px !important;
+                        box-shadow: none !important;
+                        overflow: hidden;
+                      }
+                # Responsive action toolbar. Preserve the full labels; narrow containers may hide icons.
+                # Favorite uses mutually exclusive on/off cards so the heart icon reflects its state.
+                - type: custom:mod-card
+                  card_mod:
+                    style:
+                      .: >
+                        ha-card { border: 0 !important; background:
+                        transparent !important; box-shadow: none !important;
+                        min-width: 0; container-type: inline-size;
+                        container-name: lite-toolbar; }
+                      hui-horizontal-stack-card $: >
+                        #root {
+                          display: grid !important;
+                          grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.25fr);
+                          gap: 6px !important;
+                          align-items: center;
+                        }
+
+                        #root > * { width: 100%; min-width: 0; margin: 0
+                        !important; }
+
+                        @container lite-toolbar (min-width: 470px) {
+                          #root { grid-template-columns: 144px 128px 160px; justify-content: end; gap: 8px !important; }
+                        }
+
+                        @container lite-toolbar (max-width: 280px) {
+                          #root { grid-template-columns: minmax(0,1fr); }
+                        }
+                  card:
+                    type: horizontal-stack
+                    cards:
+                      - type: button
+                        entity: button.reframed_gallery_hide_current_art
+                        name: Never show
+                        icon: mdi:eye-off-outline
+                        show_name: true
+                        show_icon: true
+                        show_state: false
+                        tap_action:
+                          action: perform-action
+                          perform_action: button.press
+                          target:
+                            entity_id: button.reframed_gallery_hide_current_art
+                          confirmation:
+                            text: >-
+                              Hide this artwork from future selections and
+                              show another?
+                        hold_action:
+                          action: none
+                        double_tap_action:
+                          action: none
+                        card_mod:
+                          style: >
+                            ha-card {
+                              display: flex !important;
+                              flex-direction: row !important;
+                              align-items: center !important;
+                              justify-content: center !important;
+                              box-sizing: border-box;
+                              height: 40px !important;
+                              min-height: 40px !important;
+                              width: 100%;
+                              padding: 0 10px !important;
+                              gap: 6px;
+                              background: transparent !important;
+                              box-shadow: none !important;
+                              border: 1px solid transparent !important;
+                              border-radius: 8px !important;
+                              color: var(--primary-text-color);
+                              font-size: 13px;
+                              font-weight: 500;
+                              white-space: nowrap;
+                              transition: background-color 150ms ease, color 150ms ease;
+                            }
+
+                            ha-state-icon {
+                              width: 17px !important;
+                              height: 17px !important;
+                              --mdc-icon-size: 17px !important;
+                              flex: 0 0 17px !important;
+                              align-self: center;
+                              transform: translateY(-2.5px);
+                              color: inherit !important;
+                            }
+
+                            ha-state-icon + span { margin: 0 !important; }
+
+                            ha-card > span {
+                              width: auto !important;
+                              max-width: none !important;
+                              min-width: 0 !important;
+                              flex: 0 1 auto !important;
+                              font-size: inherit !important;
+                              line-height: 1.2;
+                              overflow: visible !important;
+                              text-overflow: clip !important;
+                              white-space: normal !important;
+                              text-align: center;
+                            }
+
+                            ha-card:focus-within { outline: 2px solid
+                            var(--primary-color); outline-offset: 2px; }
+
+                            @media (hover: hover) {
+                              ha-card:hover {
+                                background: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,.10))) !important;
+                              }
+                            }
+
+                            @media (prefers-reduced-motion: reduce) {
+                            ha-card { transition: none; } }
+
+                            @container lite-toolbar (max-width: 430px) {
+                              ha-card { padding: 0 5px !important; font-size: 12px; gap: 4px; }
+                            }
+
+                            @container lite-toolbar (max-width: 360px) {
+                              ha-state-icon { display: none !important; }
+                            }
+
+                            ha-card {
+                              color: var(--secondary-text-color);
+                              --ha-ripple-hover-opacity: 0;
+                              --ha-ripple-pressed-opacity: 0;
+                            }
+
+                            ha-card:hover, ha-card:active {
+                              background: transparent !important;
+                              color: var(--primary-text-color) !important;
+                            }
+
+                            ha-state-icon { color: inherit !important; }
+                      - type: vertical-stack
+                        cards:
+                          - type: conditional
+                            conditions:
+                              - condition: state
+                                entity: switch.reframed_gallery_favorite
+                                state: 'on'
+                            card:
+                              type: button
+                              entity: switch.reframed_gallery_favorite
+                              name: Favorite
+                              icon: mdi:heart
+                              show_name: true
+                              show_icon: true
+                              show_state: false
+                              tap_action:
+                                action: toggle
+                              hold_action:
+                                action: none
+                              double_tap_action:
+                                action: none
+                              card_mod:
+                                style: >
+                                  ha-card {
+                                    display: flex !important;
+                                    flex-direction: row !important;
+                                    align-items: center !important;
+                                    justify-content: center !important;
+                                    box-sizing: border-box;
+                                    height: 40px !important;
+                                    min-height: 40px !important;
+                                    width: 100%;
+                                    padding: 0 10px !important;
+                                    gap: 6px;
+                                    background: transparent !important;
+                                    box-shadow: none !important;
+                                    border: 1px solid transparent !important;
+                                    border-radius: 8px !important;
+                                    color: var(--primary-text-color);
+                                    font-size: 13px;
+                                    font-weight: 500;
+                                    white-space: nowrap;
+                                    transition: background-color 150ms ease, color 150ms ease;
+                                  }
+
+                                  ha-state-icon {
+                                    width: 17px !important;
+                                    height: 17px !important;
+                                    --mdc-icon-size: 17px !important;
+                                    flex: 0 0 17px !important;
+                                    align-self: center;
+                                    transform: translateY(-2.5px);
+                                    color: inherit !important;
+                                  }
+
+                                  ha-state-icon + span { margin: 0
+                                  !important; }
+
+                                  ha-card > span {
+                                    width: auto !important;
+                                    max-width: none !important;
+                                    min-width: 0 !important;
+                                    flex: 0 1 auto !important;
+                                    font-size: inherit !important;
+                                    line-height: 1.2;
+                                    overflow: visible !important;
+                                    text-overflow: clip !important;
+                                    white-space: normal !important;
+                                    text-align: center;
+                                  }
+
+                                  ha-card:focus-within { outline: 2px solid
+                                  var(--primary-color); outline-offset: 2px;
+                                  }
+
+                                  @media (hover: hover) {
+                                    ha-card:hover {
+                                      background: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,.10))) !important;
+                                    }
+                                  }
+
+                                  @media (prefers-reduced-motion: reduce) {
+                                  ha-card { transition: none; } }
+
+                                  @container lite-toolbar (max-width: 430px)
+                                  {
+                                    ha-card { padding: 0 5px !important; font-size: 12px; gap: 4px; }
+                                  }
+
+                                  @container lite-toolbar (max-width: 360px)
+                                  {
+                                    ha-state-icon { display: none !important; }
+                                  }
+
+                                  ha-card { border-color:
+                                  var(--divider-color) !important; }
+
+                                  ha-state-icon { color: var(--error-color)
+                                  !important; }
+                          - type: conditional
+                            conditions:
+                              - condition: state
+                                entity: switch.reframed_gallery_favorite
+                                state_not: 'on'
+                            card:
+                              type: button
+                              entity: switch.reframed_gallery_favorite
+                              name: Favorite
+                              icon: mdi:heart-outline
+                              show_name: true
+                              show_icon: true
+                              show_state: false
+                              tap_action:
+                                action: toggle
+                              hold_action:
+                                action: none
+                              double_tap_action:
+                                action: none
+                              card_mod:
+                                style: >
+                                  ha-card {
+                                    display: flex !important;
+                                    flex-direction: row !important;
+                                    align-items: center !important;
+                                    justify-content: center !important;
+                                    box-sizing: border-box;
+                                    height: 40px !important;
+                                    min-height: 40px !important;
+                                    width: 100%;
+                                    padding: 0 10px !important;
+                                    gap: 6px;
+                                    background: transparent !important;
+                                    box-shadow: none !important;
+                                    border: 1px solid transparent !important;
+                                    border-radius: 8px !important;
+                                    color: var(--primary-text-color);
+                                    font-size: 13px;
+                                    font-weight: 500;
+                                    white-space: nowrap;
+                                    transition: background-color 150ms ease, color 150ms ease;
+                                  }
+
+                                  ha-state-icon {
+                                    width: 17px !important;
+                                    height: 17px !important;
+                                    --mdc-icon-size: 17px !important;
+                                    flex: 0 0 17px !important;
+                                    align-self: center;
+                                    transform: translateY(-2.5px);
+                                    color: inherit !important;
+                                  }
+
+                                  ha-state-icon + span { margin: 0
+                                  !important; }
+
+                                  ha-card > span {
+                                    width: auto !important;
+                                    max-width: none !important;
+                                    min-width: 0 !important;
+                                    flex: 0 1 auto !important;
+                                    font-size: inherit !important;
+                                    line-height: 1.2;
+                                    overflow: visible !important;
+                                    text-overflow: clip !important;
+                                    white-space: normal !important;
+                                    text-align: center;
+                                  }
+
+                                  ha-card:focus-within { outline: 2px solid
+                                  var(--primary-color); outline-offset: 2px;
+                                  }
+
+                                  @media (hover: hover) {
+                                    ha-card:hover {
+                                      background: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,.10))) !important;
+                                    }
+                                  }
+
+                                  @media (prefers-reduced-motion: reduce) {
+                                  ha-card { transition: none; } }
+
+                                  @container lite-toolbar (max-width: 430px)
+                                  {
+                                    ha-card { padding: 0 5px !important; font-size: 12px; gap: 4px; }
+                                  }
+
+                                  @container lite-toolbar (max-width: 360px)
+                                  {
+                                    ha-state-icon { display: none !important; }
+                                  }
+
+                                  ha-card { border-color:
+                                  var(--divider-color) !important; }
+                      - type: button
+                        entity: button.reframed_gallery_next
+                        name: Next artwork
+                        icon: mdi:skip-next
+                        show_name: true
+                        show_icon: true
+                        show_state: false
+                        tap_action:
+                          action: perform-action
+                          perform_action: button.press
+                          target:
+                            entity_id: button.reframed_gallery_next
+                        hold_action:
+                          action: none
+                        double_tap_action:
+                          action: none
+                        card_mod:
+                          style: >
+                            ha-card {
+                              display: flex !important;
+                              flex-direction: row !important;
+                              align-items: center !important;
+                              justify-content: center !important;
+                              box-sizing: border-box;
+                              height: 40px !important;
+                              min-height: 40px !important;
+                              width: 100%;
+                              padding: 0 10px !important;
+                              gap: 6px;
+                              background: transparent !important;
+                              box-shadow: none !important;
+                              border: 1px solid transparent !important;
+                              border-radius: 8px !important;
+                              color: var(--primary-text-color);
+                              font-size: 13px;
+                              font-weight: 500;
+                              white-space: nowrap;
+                              transition: background-color 150ms ease, color 150ms ease;
+                            }
+
+                            ha-state-icon {
+                              width: 17px !important;
+                              height: 17px !important;
+                              --mdc-icon-size: 17px !important;
+                              flex: 0 0 17px !important;
+                              align-self: center;
+                              transform: translateY(-2.5px);
+                              color: inherit !important;
+                            }
+
+                            ha-state-icon + span { margin: 0 !important; }
+
+                            ha-card > span {
+                              width: auto !important;
+                              max-width: none !important;
+                              min-width: 0 !important;
+                              flex: 0 1 auto !important;
+                              font-size: inherit !important;
+                              line-height: 1.2;
+                              overflow: visible !important;
+                              text-overflow: clip !important;
+                              white-space: normal !important;
+                              text-align: center;
+                            }
+
+                            ha-card:focus-within { outline: 2px solid
+                            var(--primary-color); outline-offset: 2px; }
+
+                            @media (hover: hover) {
+                              ha-card:hover {
+                                background: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,.10))) !important;
+                              }
+                            }
+
+                            @media (prefers-reduced-motion: reduce) {
+                            ha-card { transition: none; } }
+
+                            @container lite-toolbar (max-width: 430px) {
+                              ha-card { padding: 0 5px !important; font-size: 12px; gap: 4px; }
+                            }
+
+                            @container lite-toolbar (max-width: 360px) {
+                              ha-state-icon { display: none !important; }
+                            }
+
+                            ha-card {
+                              background: var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal, color-mix(in srgb, var(--primary-color) 20%, transparent))) !important;
+                              color: color-mix(in srgb, var(--ha-color-on-primary-normal, var(--wa-color-brand-on-normal, var(--primary-color))) 65%, var(--primary-text-color)) !important;
+                            }
+
+                            ha-state-icon { color: inherit !important; }
+
+                            @media (hover: hover) {
+                              ha-card:hover { background: var(--ha-color-fill-primary-normal-hover, color-mix(in srgb, var(--primary-color) 28%, transparent)) !important; }
+                            }
+
+                            ha-card:active { background:
+                            var(--ha-color-fill-primary-normal-active,
+                            color-mix(in srgb, var(--primary-color) 36%,
+                            transparent)) !important; }
+            - type: custom:mod-card
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                      min-width: 0;
+                      box-sizing: border-box;
+                      border: none !important;
+                      box-shadow: none !important;
+                      background: transparent !important;
+                    }
+                    hui-vertical-stack-card {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                    }
+                  hui-vertical-stack-card $: |
+                    #root {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                      display: flex !important;
+                      flex-direction: column;
+                    }
+                    #root > :first-child { flex: 0 0 auto; min-width: 0; }
+                    #root > :nth-child(2) {
+                      flex: var(--studio-description-flex, 0 0 auto);
+                      min-height: 0;
+                      min-width: 0;
+                    }
+                    #root > :nth-child(2) > * {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                    }
+              card:
+                type: vertical-stack
+                cards:
+                  - type: markdown
+                    entity_id: sensor.reframed_gallery_current_art
+                    content: >
+                      {% set artwork = 'sensor.reframed_gallery_current_art'
+                      %}
+
+                      {% set available = has_value(artwork) %}
+
+                      {% set artist = state_attr(artwork, 'artist') %}
+
+                      {% set details = [state_attr(artwork, 'year'),
+                      state_attr(artwork, 'medium'), state_attr(artwork,
+                      'movement')] | reject('none') | reject('equalto', '')
+                      | list %}
+
+                      {% set credit = state_attr(artwork, 'credit') %}
+
+                      {{ '# ' ~ states(artwork) if available else '# No
+                      artwork available' }}
+
+
+                      {{ artist if available and artist else '' }}
+
+
+                      {{ details | join(' · ') if available and details else
+                      '' }}
+
+
+                      {{ '*Source: ' ~ credit ~ '*' if available and credit
+                      else '' }}
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            --ha-card-border-width: 0;
+                          }
+                          ha-markdown { padding: 2px 6px 0 !important; }
+                        ha-markdown $: >
+                          h1 {
+                            font-family: Georgia, "Times New Roman", serif;
+                            font-size: clamp(26px, 2.6vw, 42px);
+                            font-weight: 400;
+                            line-height: 1.15;
+                            letter-spacing: -0.025em;
+                            margin: 0 0 20px;
+                            overflow-wrap: anywhere;
+                          }
+
+                          p {
+                            margin: 0 0 13px;
+                            font-size: 15px;
+                            line-height: 1.6;
+                          }
+
+                          em { color: var(--secondary-text-color);
+                          font-size: 13px; font-style: normal; }
+
+                          hr { border: 0; border-top: 1px solid
+                          var(--divider-color); margin: 22px 0; }
+                  - type: markdown
+                    entity_id: sensor.reframed_gallery_current_art
+                    content: >-
+                      {{ state_attr('sensor.reframed_gallery_current_art',
+                      'description') or '' }}
+                    card_mod:
+                      style:
+                        .: >
+                          {% if not
+                          (has_value('sensor.reframed_gallery_current_art')
+                          and
+                          (state_attr('sensor.reframed_gallery_current_art',
+                          'description') or '') != '') %}
+
+                          :host { display: none !important; }
+
+                          ha-card { display: none !important; }
+
+                          {% endif %}
+
+                          :host { height: var(--studio-info-height, auto);
+                          min-height: 0; }
+
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            margin: 0 6px;
+                            height: var(--studio-info-height, auto);
+                            min-height: 0;
+                            box-sizing: border-box;
+                            display: flex;
+                            flex-direction: column;
+                            border-top: 1px solid var(--divider-color) !important;
+                            border-radius: 0 !important;
+                          }
+
+                          ha-markdown {
+                            display: block;
+                            box-sizing: border-box;
+                            padding: 16px 10px 0 0 !important;
+                            flex: var(--studio-description-flex, 0 0 auto);
+                            min-height: 0;
+                            overflow-y: var(--studio-description-overflow, visible);
+                            overscroll-behavior-y: var(--studio-description-overscroll, auto);
+                            scrollbar-width: thin;
+                            scrollbar-color: var(--divider-color) transparent;
+                          }
+
+
+                          @supports (animation-timeline: scroll(self block))
+                          {
+                            ha-markdown {
+                              animation: var(--studio-description-animation, none);
+                              animation-timeline: scroll(self block);
+                            }
+                            @keyframes gallery-description-fade {
+                              0%, 90% {
+                                -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+                                mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+                              }
+                              100% {
+                                -webkit-mask-image: linear-gradient(to bottom, #000, #000);
+                                mask-image: linear-gradient(to bottom, #000, #000);
+                              }
+                            }
+                          }
+                        ha-markdown $: >-
+                          p { margin: 0 0 14px; font-size: 15px;
+                          line-height: 1.65; }
+
+                          p:last-child { margin-bottom: 0; }
+      - type: markdown
+        text_only: true
+        content: '## Gallery settings'
+        card_mod:
+          style:
+            .: >
+              ha-card { max-width: 1800px; margin: 0 auto; box-sizing:
+              border-box; width: 100%; background: transparent !important;
+              border: 0 !important; box-shadow: none !important; }
+
+              ha-markdown { padding: 0 clamp(14px, 2.2vw, 36px) 8px
+              !important; }
+            ha-markdown $: >-
+              h2 { font-size: 19px; line-height: 1.4; font-weight: 600;
+              margin: 0; }
+      # Inline settings use two independent columns at sufficient width; otherwise stack vertically.
+      - type: custom:mod-card
+        card_mod:
+          style:
+            .: |
+              ha-card {
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                box-sizing: border-box;
+                max-width: 1800px;
+                width: 100%;
+                margin: 0 auto;
+                padding: 0 clamp(14px, 2.2vw, 36px) 28px;
+                container-type: inline-size;
+                container-name: lite-settings;
+              }
+            hui-horizontal-stack-card $: |
+              #root {
+                display: grid !important;
+                grid-template-columns: minmax(0,1fr);
+                gap: 14px !important;
+                align-items: start;
+              }
+              #root > * { width: 100%; min-width: 0; margin: 0 !important; }
+              @container lite-settings (min-width: 720px) {
+                #root { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px !important; }
+              }
+        card:
+          type: horizontal-stack
+          cards:
+            - type: custom:mod-card
+              card:
+                type: vertical-stack
+                cards:
+                  # Browse — source-specific controls and relevant filter guidance.
+                  - type: custom:mod-card
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: rgba(127,127,127,0.085) !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 13px !important;
+                            box-sizing: border-box;
+                            padding: 16px !important;
+                            margin-bottom: 0;
+                            min-width: 0;
+                            overflow: visible;
+                          }
+                        hui-vertical-stack-card $: |
+                          #root { gap: 12px !important; }
+                          #root > * { min-width: 0; margin: 0 !important; }
+                    card:
+                      type: vertical-stack
+                      cards:
+                        - type: markdown
+                          text_only: true
+                          content: '### Browse'
+                          card_mod:
+                            style:
+                              .: >
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  border-radius: 0 !important;
+                                  margin: 0 !important;
+                                }
+
+                                ha-markdown { padding: 0 2px 4px !important;
+                                }
+                              ha-markdown $: |
+                                p, h3 {
+                                  margin: 0;
+                                  font-size: 14px;
+                                  font-weight: 600;
+                                  color: var(--primary-text-color);
+                                  line-height: 1.45;
+                                }
+                        - type: markdown
+                          text_only: true
+                          content: >-
+                            Source: {{ 'Art Institute of Chicago' if
+                            is_state('sensor.reframed_gallery_art_source',
+                            'artic') else 'Reframed' if
+                            is_state('sensor.reframed_gallery_art_source',
+                            'reframed') else 'Reframed (assumed; source sensor unavailable)' }}
+                          card_mod:
+                            style:
+                              .: |
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  border-radius: 0 !important;
+                                  margin: 0 !important;
+                                }
+                                ha-markdown { padding: 0 2px !important; }
+                              ha-markdown $: |
+                                p, h3 {
+                                  margin: 0;
+                                  font-size: 12px;
+                                  font-weight: 400;
+                                  color: var(--secondary-text-color);
+                                  line-height: 1.45;
+                                }
+                        - type: conditional
+                          conditions:
+                            - condition: template
+                              value_template: >-
+                                {{
+                                states('sensor.reframed_gallery_art_source')
+                                != 'artic' }}
+                          card:
+                            type: entities
+                            show_header_toggle: false
+                            state_color: false
+                            entities:
+                              - entity: select.reframed_gallery_collection
+                                name: Collection
+                                card_mod:
+                                  style:
+                                    .: >
+                                      :host {
+                                        display: block;
+                                        min-width: 0;
+                                        --ha-color-form-background: transparent;
+                                        --ha-color-form-background-hover: transparent;
+                                        --ha-color-border-neutral-loud: transparent;
+                                        --mdc-select-fill-color: transparent;
+                                        --mdc-select-idle-line-color: transparent;
+                                        --mdc-select-hover-line-color: transparent;
+                                      }
+
+                                      hui-generic-entity-row { min-height:
+                                      60px; padding: 0 12px; box-sizing:
+                                      border-box; }
+
+                                      ha-select, ha-dropdown, ha-combo-box {
+                                      min-width: 0; max-width: 100%; }
+                                    hui-generic-entity-row $: >
+                                      state-badge { display: none !important;
+                                      }
+
+                                      .info { margin-inline-start: 0
+                                      !important; min-width: 0; color:
+                                      var(--secondary-text-color); font-size:
+                                      13px; }
+                                    ha-select $: >
+                                      .mdc-select__anchor { background:
+                                      transparent !important; }
+
+                                      .mdc-line-ripple { display: none
+                                      !important; }
+                              - entity: select.reframed_gallery_color
+                                name: Color
+                                card_mod:
+                                  style:
+                                    .: >
+                                      :host {
+                                        display: block;
+                                        min-width: 0;
+                                        --ha-color-form-background: transparent;
+                                        --ha-color-form-background-hover: transparent;
+                                        --ha-color-border-neutral-loud: transparent;
+                                        --mdc-select-fill-color: transparent;
+                                        --mdc-select-idle-line-color: transparent;
+                                        --mdc-select-hover-line-color: transparent;
+                                      }
+
+                                      hui-generic-entity-row { min-height:
+                                      60px; padding: 0 12px; box-sizing:
+                                      border-box; }
+
+                                      ha-select, ha-dropdown, ha-combo-box {
+                                      min-width: 0; max-width: 100%; }
+                                    hui-generic-entity-row $: >
+                                      state-badge { display: none !important;
+                                      }
+
+                                      .info { margin-inline-start: 0
+                                      !important; min-width: 0; color:
+                                      var(--secondary-text-color); font-size:
+                                      13px; }
+                                    ha-select $: >
+                                      .mdc-select__anchor { background:
+                                      transparent !important; }
+
+                                      .mdc-line-ripple { display: none
+                                      !important; }
+                            card_mod:
+                              style: >
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  --ha-card-border-width: 0;
+                                  --ha-input-padding-top: 0px;
+                                  --ha-input-padding-bottom: 0px;
+                                  --ha-color-form-background: transparent !important;
+                                  --ha-color-form-background-hover: transparent !important;
+                                  --ha-color-border-neutral-loud: transparent !important;
+                                  --mdc-text-field-fill-color: transparent !important;
+                                  --mdc-text-field-idle-line-color: transparent !important;
+                                  --mdc-text-field-hover-line-color: transparent !important;
+                                }
+
+                                .card-content { padding: 0 !important; }
+
+                                #states > * {
+                                  box-sizing: border-box;
+                                  background: transparent;
+                                  margin: 0 0 10px !important;
+                                  border: 1px solid var(--divider-color);
+                                  border-radius: 9px;
+                                  min-height: 62px;
+                                  display: block;
+                                }
+
+                                #states > *:last-child { margin-bottom: 0
+                                !important; }
+
+                                #states > *:focus-within { border-color:
+                                var(--primary-color); }
+                        - type: conditional
+                          conditions:
+                            - condition: state
+                              entity: sensor.reframed_gallery_art_source
+                              state: artic
+                          card:
+                            type: horizontal-stack
+                            cards:
+                              - type: button
+                                entity: select.reframed_gallery_collection
+                                name: All artwork
+                                icon: mdi:image-multiple-outline
+                                show_name: true
+                                show_icon: true
+                                show_state: false
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: select.select_option
+                                  target:
+                                    entity_id: select.reframed_gallery_collection
+                                  data:
+                                    option: all
+                                hold_action:
+                                  action: none
+                                double_tap_action:
+                                  action: none
+                                card_mod:
+                                  style: >
+                                    ha-card {
+                                      display: flex !important;
+                                      flex-direction: row !important;
+                                      align-items: center !important;
+                                      justify-content: center !important;
+                                      box-sizing: border-box;
+                                      height: 40px !important;
+                                      min-height: 40px !important;
+                                      width: 100%;
+                                      padding: 0 10px !important;
+                                      gap: 6px;
+                                      background: transparent !important;
+                                      box-shadow: none !important;
+                                      border: 1px solid transparent !important;
+                                      border-radius: 8px !important;
+                                      color: var(--primary-text-color);
+                                      font-size: 13px;
+                                      font-weight: 500;
+                                      white-space: nowrap;
+                                      transition: background-color 150ms ease, color 150ms ease;
+                                    }
+
+                                    ha-state-icon {
+                                      width: 17px !important;
+                                      height: 17px !important;
+                                      --mdc-icon-size: 17px !important;
+                                      flex: 0 0 17px !important;
+                                      align-self: center;
+                                      transform: translateY(-2.5px);
+                                      color: inherit !important;
+                                    }
+
+                                    ha-state-icon + span { margin: 0
+                                    !important; }
+
+                                    span { min-width: 0; overflow: hidden;
+                                    text-overflow: ellipsis; white-space:
+                                    nowrap; }
+
+                                    ha-card:focus-within { outline: 2px
+                                    solid var(--primary-color);
+                                    outline-offset: 2px; }
+
+                                    @media (hover: hover) {
+                                      ha-card:hover {
+                                        background: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,.10))) !important;
+                                      }
+                                    }
+
+                                    @media (prefers-reduced-motion: reduce)
+                                    { ha-card { transition: none; } }
+
+                                    @container lite-toolbar (max-width:
+                                    380px) {
+                                      ha-card { padding: 0 5px !important; font-size: 12px; gap: 4px; }
+                                      ha-state-icon { display: none !important; }
+                                    }
+
+                                    ha-card { border-color:
+                                    var(--divider-color) !important; }
+
+                                    {% if
+                                    is_state('select.reframed_gallery_collection',
+                                    'all') %}
+
+                                    ha-card { color: color-mix(in srgb,
+                                    var(--primary-color) 65%,
+                                    var(--primary-text-color));
+                                    background: color-mix(in srgb,
+                                    var(--primary-color) 12%, transparent)
+                                    !important; }
+
+                                    {% endif %}
+                              - type: button
+                                entity: select.reframed_gallery_collection
+                                name: Favorites
+                                icon: mdi:heart-outline
+                                show_name: true
+                                show_icon: true
+                                show_state: false
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: select.select_option
+                                  target:
+                                    entity_id: select.reframed_gallery_collection
+                                  data:
+                                    option: favorites
+                                hold_action:
+                                  action: none
+                                double_tap_action:
+                                  action: none
+                                card_mod:
+                                  style: >
+                                    ha-card {
+                                      display: flex !important;
+                                      flex-direction: row !important;
+                                      align-items: center !important;
+                                      justify-content: center !important;
+                                      box-sizing: border-box;
+                                      height: 40px !important;
+                                      min-height: 40px !important;
+                                      width: 100%;
+                                      padding: 0 10px !important;
+                                      gap: 6px;
+                                      background: transparent !important;
+                                      box-shadow: none !important;
+                                      border: 1px solid transparent !important;
+                                      border-radius: 8px !important;
+                                      color: var(--primary-text-color);
+                                      font-size: 13px;
+                                      font-weight: 500;
+                                      white-space: nowrap;
+                                      transition: background-color 150ms ease, color 150ms ease;
+                                    }
+
+                                    ha-state-icon {
+                                      width: 17px !important;
+                                      height: 17px !important;
+                                      --mdc-icon-size: 17px !important;
+                                      flex: 0 0 17px !important;
+                                      align-self: center;
+                                      transform: translateY(-2.5px);
+                                      color: inherit !important;
+                                    }
+
+                                    ha-state-icon + span { margin: 0
+                                    !important; }
+
+                                    span { min-width: 0; overflow: hidden;
+                                    text-overflow: ellipsis; white-space:
+                                    nowrap; }
+
+                                    ha-card:focus-within { outline: 2px
+                                    solid var(--primary-color);
+                                    outline-offset: 2px; }
+
+                                    @media (hover: hover) {
+                                      ha-card:hover {
+                                        background: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,.10))) !important;
+                                      }
+                                    }
+
+                                    @media (prefers-reduced-motion: reduce)
+                                    { ha-card { transition: none; } }
+
+                                    @container lite-toolbar (max-width:
+                                    380px) {
+                                      ha-card { padding: 0 5px !important; font-size: 12px; gap: 4px; }
+                                      ha-state-icon { display: none !important; }
+                                    }
+
+                                    ha-card { border-color:
+                                    var(--divider-color) !important; }
+
+                                    {% if
+                                    is_state('select.reframed_gallery_collection',
+                                    'favorites') %}
+
+                                    ha-card { color: color-mix(in srgb,
+                                    var(--primary-color) 65%,
+                                    var(--primary-text-color));
+                                    background: color-mix(in srgb,
+                                    var(--primary-color) 12%, transparent)
+                                    !important; }
+
+                                    {% endif %}
+                        - type: conditional
+                          conditions:
+                            - condition: template
+                              value_template: >-
+                                {{
+                                states('sensor.reframed_gallery_art_source')
+                                != 'artic' }}
+                            - condition: template
+                              value_template: >-
+                                {{
+                                is_state('select.reframed_gallery_collection',
+                                'favorites') or not
+                                is_state('select.reframed_gallery_color',
+                                'any') }}
+                          card:
+                            type: markdown
+                            text_only: true
+                            content: >-
+                              {{ 'Color filtering does not apply to
+                              favorites.' if
+                              is_state('select.reframed_gallery_collection',
+                              'favorites') else 'If no artwork matches the
+                              selected color, the gallery falls back to any
+                              color.' if not
+                              is_state('select.reframed_gallery_color',
+                              'any') else '' }}
+                            card_mod:
+                              style:
+                                .: |
+                                  ha-card {
+                                    background: transparent !important;
+                                    border: none !important;
+                                    box-shadow: none !important;
+                                    border-radius: 0 !important;
+                                    margin: 0 !important;
+                                  }
+                                  ha-markdown { padding: 0 2px !important; }
+                                ha-markdown $: |
+                                  p, h3 {
+                                    margin: 0;
+                                    font-size: 12px;
+                                    font-weight: 400;
+                                    color: var(--secondary-text-color);
+                                    line-height: 1.45;
+                                  }
+                        - type: conditional
+                          conditions:
+                            - condition: state
+                              entity: sensor.reframed_gallery_art_source
+                              state: artic
+                            - condition: template
+                              value_template: >-
+                                {{
+                                is_state('select.reframed_gallery_collection',
+                                'favorites') }}
+                          card:
+                            type: markdown
+                            text_only: true
+                            content: >-
+                              {{ 'If no favorites are saved, the gallery
+                              falls back to the museum catalogue.' if
+                              is_state('select.reframed_gallery_collection',
+                              'favorites') else '' }}
+                            card_mod:
+                              style:
+                                .: |
+                                  ha-card {
+                                    background: transparent !important;
+                                    border: none !important;
+                                    box-shadow: none !important;
+                                    border-radius: 0 !important;
+                                    margin: 0 !important;
+                                  }
+                                  ha-markdown { padding: 0 2px !important; }
+                                ha-markdown $: |
+                                  p, h3 {
+                                    margin: 0;
+                                    font-size: 12px;
+                                    font-weight: 400;
+                                    color: var(--secondary-text-color);
+                                    line-height: 1.45;
+                                  }
+                  # Appearance — native TV matte selection.
+                  - type: custom:mod-card
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: rgba(127,127,127,0.085) !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 13px !important;
+                            box-sizing: border-box;
+                            padding: 16px !important;
+                            margin-bottom: 0;
+                            min-width: 0;
+                            overflow: visible;
+                          }
+                        hui-vertical-stack-card $: |
+                          #root { gap: 12px !important; }
+                          #root > * { min-width: 0; margin: 0 !important; }
+                    card:
+                      type: vertical-stack
+                      cards:
+                        - type: markdown
+                          text_only: true
+                          content: '### Appearance'
+                          card_mod:
+                            style:
+                              .: >
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  border-radius: 0 !important;
+                                  margin: 0 !important;
+                                }
+
+                                ha-markdown { padding: 0 2px 4px !important;
+                                }
+                              ha-markdown $: |
+                                p, h3 {
+                                  margin: 0;
+                                  font-size: 14px;
+                                  font-weight: 600;
+                                  color: var(--primary-text-color);
+                                  line-height: 1.45;
+                                }
+                        - type: entities
+                          show_header_toggle: false
+                          state_color: false
+                          entities:
+                            - entity: select.reframed_gallery_matte
+                              name: Matte
+                              card_mod:
+                                style:
+                                  .: >
+                                    :host {
+                                      display: block;
+                                      min-width: 0;
+                                      --ha-color-form-background: transparent;
+                                      --ha-color-form-background-hover: transparent;
+                                      --ha-color-border-neutral-loud: transparent;
+                                      --mdc-select-fill-color: transparent;
+                                      --mdc-select-idle-line-color: transparent;
+                                      --mdc-select-hover-line-color: transparent;
+                                    }
+
+                                    hui-generic-entity-row { min-height:
+                                    60px; padding: 0 12px; box-sizing:
+                                    border-box; }
+
+                                    ha-select, ha-dropdown, ha-combo-box {
+                                    min-width: 0; max-width: 100%; }
+                                  hui-generic-entity-row $: >
+                                    state-badge { display: none !important;
+                                    }
+
+                                    .info { margin-inline-start: 0
+                                    !important; min-width: 0; color:
+                                    var(--secondary-text-color); font-size:
+                                    13px; }
+                                  ha-select $: >
+                                    .mdc-select__anchor { background:
+                                    transparent !important; }
+
+                                    .mdc-line-ripple { display: none
+                                    !important; }
+                          card_mod:
+                            style: >
+                              ha-card {
+                                background: transparent !important;
+                                border: none !important;
+                                box-shadow: none !important;
+                                --ha-card-border-width: 0;
+                                --ha-input-padding-top: 0px;
+                                --ha-input-padding-bottom: 0px;
+                                --ha-color-form-background: transparent !important;
+                                --ha-color-form-background-hover: transparent !important;
+                                --ha-color-border-neutral-loud: transparent !important;
+                                --mdc-text-field-fill-color: transparent !important;
+                                --mdc-text-field-idle-line-color: transparent !important;
+                                --mdc-text-field-hover-line-color: transparent !important;
+                              }
+
+                              .card-content { padding: 0 !important; }
+
+                              #states > * {
+                                box-sizing: border-box;
+                                background: transparent;
+                                margin: 0 0 10px !important;
+                                border: 1px solid var(--divider-color);
+                                border-radius: 9px;
+                                min-height: 62px;
+                                display: block;
+                              }
+
+                              #states > *:last-child { margin-bottom: 0
+                              !important; }
+
+                              #states > *:focus-within { border-color:
+                              var(--primary-color); }
+                        - type: markdown
+                          text_only: true
+                          content: >-
+                            {{ 'Off uses the gallery’s image fitting
+                            settings.' if
+                            is_state('select.reframed_gallery_matte', 'off')
+                            else 'Matte is rendered by the TV. Unsupported
+                            mattes may fall back to Off.' }}
+                          card_mod:
+                            style:
+                              .: |
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  border-radius: 0 !important;
+                                  margin: 0 !important;
+                                }
+                                ha-markdown { padding: 0 2px !important; }
+                              ha-markdown $: |
+                                p, h3 {
+                                  margin: 0;
+                                  font-size: 12px;
+                                  font-weight: 400;
+                                  color: var(--secondary-text-color);
+                                  line-height: 1.45;
+                                }
+              card_mod:
+                style:
+                  .: >-
+                    ha-card { background: transparent !important; border: 0
+                    !important; box-shadow: none !important; min-width: 0; }
+                  hui-vertical-stack-card $: >-
+                    #root { gap: 14px !important; } #root > * { min-width:
+                    0; margin: 0 !important; }
+            - type: custom:mod-card
+              card:
+                type: vertical-stack
+                cards:
+                  # Schedule — daily time or interval; enter off to activate interval mode.
+                  - type: custom:mod-card
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: rgba(127,127,127,0.085) !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 13px !important;
+                            box-sizing: border-box;
+                            padding: 16px !important;
+                            margin-bottom: 0;
+                            min-width: 0;
+                            overflow: visible;
+                          }
+                        hui-vertical-stack-card $: |
+                          #root { gap: 12px !important; }
+                          #root > * { min-width: 0; margin: 0 !important; }
+                    card:
+                      type: vertical-stack
+                      cards:
+                        - type: markdown
+                          text_only: true
+                          content: '### Schedule'
+                          card_mod:
+                            style:
+                              .: >
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  border-radius: 0 !important;
+                                  margin: 0 !important;
+                                }
+
+                                ha-markdown { padding: 0 2px 4px !important;
+                                }
+                              ha-markdown $: |
+                                p, h3 {
+                                  margin: 0;
+                                  font-size: 14px;
+                                  font-weight: 600;
+                                  color: var(--primary-text-color);
+                                  line-height: 1.45;
+                                }
+                        - type: entities
+                          show_header_toggle: false
+                          state_color: false
+                          entities:
+                            - entity: text.reframed_gallery_daily_switch_time
+                              name: Daily time
+                              card_mod:
+                                style:
+                                  .: >2
+                                     :host {
+                                      display: block;
+                                      min-width: 0;
+                                      --ha-input-padding-top: 0px;
+                                      --ha-input-padding-bottom: 0px;
+                                      --ha-color-form-background: transparent !important;
+                                      --ha-color-form-background-hover: transparent !important;
+                                      --ha-color-border-neutral-loud: transparent !important;
+                                      --mdc-text-field-fill-color: transparent !important;
+                                      --mdc-text-field-idle-line-color: transparent !important;
+                                      --mdc-text-field-hover-line-color: transparent !important;
+                                    }
+
+                                    hui-generic-entity-row {
+                                      min-height: 60px;
+                                      box-sizing: border-box;
+                                    }
+
+                                    ha-input, ha-textfield {
+                                      min-width: 0;
+                                      width: 100% !important;
+                                    }
+
+                                    ha-input::part(wa-base) {
+                                      height: 60px !important;
+                                      min-height: 60px !important;
+                                      border-radius: 8px !important;
+                                      background: transparent !important;
+                                    }
+
+                                    ha-input::part(wa-input) { font-size:
+                                    13px !important; padding-top: 22px
+                                    !important; }
+                                  hui-generic-entity-row $: >
+                                    state-badge { display: none !important;
+                                    }
+
+                                    :host { min-width: 0; }
+
+                                    .info { min-width: 0; font-size: 13px;
+                                    color: var(--secondary-text-color); }
+                                  ha-input $: >
+                                    wa-input::part(base) {
+                                      height: 60px !important;
+                                      min-height: 60px !important;
+                                      box-sizing: border-box !important;
+                                      background: transparent !important;
+                                      border-radius: 8px !important;
+                                    }
+
+                                    wa-input:not(.invalid)::part(base)::after
+                                    {
+                                      background: transparent !important;
+                                    }
+
+                                    wa-input::part(input) { font-size: 13px
+                                    !important; padding-top: 22px
+                                    !important; }
+                                  ha-textfield $: >2
+                                     .mdc-text-field {
+                                      height: 60px !important;
+                                      min-height: 60px !important;
+                                      background: transparent !important;
+                                      border-radius: 8px !important;
+                                    }
+
+                                    .mdc-text-field:not(.mdc-text-field--invalid)
+                                    .mdc-line-ripple { display: none
+                                    !important; }
+
+                                    .mdc-text-field__input { font-size: 13px
+                                    !important; transform: translateY(3px);
+                                    }
+                            - entity: number.reframed_gallery_change_interval
+                              name: Interval
+                              card_mod:
+                                style:
+                                  .: >2
+                                     :host {
+                                      display: block;
+                                      min-width: 0;
+                                      --ha-input-padding-top: 0px;
+                                      --ha-input-padding-bottom: 0px;
+                                      --ha-color-form-background: transparent !important;
+                                      --ha-color-form-background-hover: transparent !important;
+                                      --ha-color-border-neutral-loud: transparent !important;
+                                      --mdc-text-field-fill-color: transparent !important;
+                                      --mdc-text-field-idle-line-color: transparent !important;
+                                      --mdc-text-field-hover-line-color: transparent !important;
+                                    }
+
+                                    hui-generic-entity-row {
+                                      min-height: 60px;
+                                      box-sizing: border-box;
+                                    }
+
+                                    ha-input::part(wa-base) {
+                                      height: 60px !important;
+                                      min-height: 60px !important;
+                                      border-radius: 8px !important;
+                                      background: transparent !important;
+                                    }
+
+                                    ha-input::part(wa-input) { font-size:
+                                    13px !important; }
+
+                                    ha-input, ha-textfield {
+                                      min-inline-size: 132px;
+                                    }
+                                  hui-generic-entity-row $: >
+                                    state-badge { display: none !important;
+                                    }
+
+                                    :host { min-width: 0; }
+
+                                    .info { min-width: 0; font-size: 13px;
+                                    color: var(--secondary-text-color); }
+
+                                    .info { margin-inline-start: 0
+                                    !important; }
+                                  ha-input $: >
+                                    wa-input::part(base) {
+                                      height: 60px !important;
+                                      min-height: 60px !important;
+                                      box-sizing: border-box !important;
+                                      background: transparent !important;
+                                      border-radius: 8px !important;
+                                    }
+
+                                    wa-input:not(.invalid)::part(base)::after
+                                    {
+                                      background: transparent !important;
+                                    }
+
+                                    wa-input::part(input) { font-size: 13px
+                                    !important; }
+
+                                    wa-input::part(end) {
+                                      margin-inline-start: 6px !important;
+                                    }
+                                  ha-textfield $: >2
+                                     .mdc-text-field {
+                                      height: 60px !important;
+                                      min-height: 60px !important;
+                                      background: transparent !important;
+                                      border-radius: 8px !important;
+                                    }
+
+                                    .mdc-text-field:not(.mdc-text-field--invalid)
+                                    .mdc-line-ripple { display: none
+                                    !important; }
+
+                                    .mdc-text-field__input { font-size: 13px
+                                    !important; }
+
+                                    .mdc-text-field__affix--suffix {
+                                      margin-inline-start: 6px !important;
+                                    }
+                          card_mod:
+                            style: >
+                              ha-card {
+                                background: transparent !important;
+                                border: none !important;
+                                box-shadow: none !important;
+                                --ha-card-border-width: 0;
+                                --ha-input-padding-top: 0px;
+                                --ha-input-padding-bottom: 0px;
+                                --ha-color-form-background: transparent !important;
+                                --ha-color-form-background-hover: transparent !important;
+                                --ha-color-border-neutral-loud: transparent !important;
+                                --mdc-text-field-fill-color: transparent !important;
+                                --mdc-text-field-idle-line-color: transparent !important;
+                                --mdc-text-field-hover-line-color: transparent !important;
+                              }
+
+                              .card-content { padding: 0 !important; }
+
+                              #states > * {
+                                box-sizing: border-box;
+                                background: transparent;
+                                margin: 0 0 10px !important;
+                                border: 1px solid var(--divider-color);
+                                border-radius: 9px;
+                                min-height: 62px;
+                                display: block;
+                              }
+
+                              #states > *:last-child { margin-bottom: 0
+                              !important; }
+
+                              #states > *:focus-within { border-color:
+                              var(--primary-color); }
+                        - type: markdown
+                          text_only: true
+                          content: >-
+                            {{ 'Interval is active. Enter a daily time (e.g.
+                            `04:00`) to switch once a day.' if
+                            is_state('text.reframed_gallery_daily_switch_time',
+                            'off') else 'Daily schedule is active. Enter
+                            `off` to use the interval.' }}
+                          card_mod:
+                            style:
+                              .: |
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  border-radius: 0 !important;
+                                  margin: 0 !important;
+                                }
+                                ha-markdown { padding: 0 2px !important; }
+                              ha-markdown $: |
+                                p, h3 {
+                                  margin: 0;
+                                  font-size: 12px;
+                                  font-weight: 400;
+                                  color: var(--secondary-text-color);
+                                  line-height: 1.45;
+                                }
+                  # Specific artwork URL — Reframed only.
+                  - type: conditional
+                    conditions:
+                      - condition: template
+                        value_template: >-
+                          {{ states('sensor.reframed_gallery_art_source') !=
+                          'artic' }}
+                    card:
+                      type: custom:mod-card
+                      card_mod:
+                        style:
+                          .: |
+                            ha-card {
+                              background: rgba(127,127,127,0.085) !important;
+                              border: none !important;
+                              box-shadow: none !important;
+                              border-radius: 13px !important;
+                              box-sizing: border-box;
+                              padding: 16px !important;
+                              min-width: 0;
+                              overflow: visible;
+                            }
+                          hui-vertical-stack-card $: >
+                            #root { gap: 12px !important; }
+
+                            #root > * { min-width: 0; margin: 0 !important;
+                            }
+                      card:
+                        type: vertical-stack
+                        cards:
+                          - type: markdown
+                            text_only: true
+                            content: '### Show a specific artwork'
+                            card_mod:
+                              style:
+                                .: >
+                                  ha-card {
+                                    background: transparent !important;
+                                    border: none !important;
+                                    box-shadow: none !important;
+                                    border-radius: 0 !important;
+                                    margin: 0 !important;
+                                  }
+
+                                  ha-markdown { padding: 0 2px 4px
+                                  !important; }
+                                ha-markdown $: |
+                                  p, h3 {
+                                    margin: 0;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: var(--primary-text-color);
+                                    line-height: 1.45;
+                                  }
+                          - type: entities
+                            show_header_toggle: false
+                            state_color: false
+                            entities:
+                              - entity: text.reframed_gallery_show_link
+                                name: Artwork URL
+                                card_mod:
+                                  style:
+                                    .: >2
+                                       :host {
+                                        display: block;
+                                        min-width: 0;
+                                        --ha-input-padding-top: 0px;
+                                        --ha-input-padding-bottom: 0px;
+                                        --ha-color-form-background: transparent !important;
+                                        --ha-color-form-background-hover: transparent !important;
+                                        --ha-color-border-neutral-loud: transparent !important;
+                                        --mdc-text-field-fill-color: transparent !important;
+                                        --mdc-text-field-idle-line-color: transparent !important;
+                                        --mdc-text-field-hover-line-color: transparent !important;
+                                      }
+
+                                      hui-generic-entity-row {
+                                        min-height: 60px;
+                                        box-sizing: border-box;
+                                      }
+
+                                      ha-input, ha-textfield {
+                                        min-width: 0;
+                                        width: 100% !important;
+                                      }
+
+                                      ha-input::part(wa-base) {
+                                        height: 60px !important;
+                                        min-height: 60px !important;
+                                        border-radius: 8px !important;
+                                        background: transparent !important;
+                                      }
+
+                                      ha-input::part(wa-input) { font-size:
+                                      13px !important; padding-top: 22px
+                                      !important; }
+                                    hui-generic-entity-row $: >
+                                      state-badge { display: none !important;
+                                      }
+
+                                      :host { min-width: 0; }
+
+                                      .info { min-width: 0; font-size: 13px;
+                                      color: var(--secondary-text-color); }
+                                    ha-input $: >
+                                      wa-input::part(base) {
+                                        height: 60px !important;
+                                        min-height: 60px !important;
+                                        box-sizing: border-box !important;
+                                        background: transparent !important;
+                                        border-radius: 8px !important;
+                                      }
+
+                                      wa-input:not(.invalid)::part(base)::after
+                                      {
+                                        background: transparent !important;
+                                      }
+
+                                      wa-input::part(input) { font-size: 13px
+                                      !important; padding-top: 22px
+                                      !important; }
+                                    ha-textfield $: >2
+                                       .mdc-text-field {
+                                        height: 60px !important;
+                                        min-height: 60px !important;
+                                        background: transparent !important;
+                                        border-radius: 8px !important;
+                                      }
+
+                                      .mdc-text-field:not(.mdc-text-field--invalid)
+                                      .mdc-line-ripple { display: none
+                                      !important; }
+
+                                      .mdc-text-field__input { font-size: 13px
+                                      !important; transform: translateY(3px);
+                                      }
+                            card_mod:
+                              style: >
+                                ha-card {
+                                  background: transparent !important;
+                                  border: none !important;
+                                  box-shadow: none !important;
+                                  --ha-card-border-width: 0;
+                                  --ha-input-padding-top: 0px;
+                                  --ha-input-padding-bottom: 0px;
+                                  --ha-color-form-background: transparent !important;
+                                  --ha-color-form-background-hover: transparent !important;
+                                  --ha-color-border-neutral-loud: transparent !important;
+                                  --mdc-text-field-fill-color: transparent !important;
+                                  --mdc-text-field-idle-line-color: transparent !important;
+                                  --mdc-text-field-hover-line-color: transparent !important;
+                                }
+
+                                .card-content { padding: 0 !important; }
+
+                                #states > * {
+                                  box-sizing: border-box;
+                                  background: transparent;
+                                  margin: 0 0 10px !important;
+                                  border: 1px solid var(--divider-color);
+                                  border-radius: 9px;
+                                  min-height: 62px;
+                                  display: block;
+                                }
+
+                                #states > *:last-child { margin-bottom: 0
+                                !important; }
+
+                                #states > *:focus-within { border-color:
+                                var(--primary-color); }
+                          - type: markdown
+                            text_only: true
+                            content: >-
+                              Paste an artwork URL from Reframed and press
+                              Enter.
+                            card_mod:
+                              style:
+                                .: |
+                                  ha-card {
+                                    background: transparent !important;
+                                    border: none !important;
+                                    box-shadow: none !important;
+                                    border-radius: 0 !important;
+                                    margin: 0 !important;
+                                  }
+                                  ha-markdown { padding: 0 2px !important; }
+                                ha-markdown $: |
+                                  p, h3 {
+                                    margin: 0;
+                                    font-size: 12px;
+                                    font-weight: 400;
+                                    color: var(--secondary-text-color);
+                                    line-height: 1.45;
+                                  }
+              card_mod:
+                style:
+                  .: >-
+                    ha-card { background: transparent !important; border: 0
+                    !important; box-shadow: none !important; min-width: 0; }
+                  hui-vertical-stack-card $: >-
+                    #root { gap: 14px !important; } #root > * { min-width:
+                    0; margin: 0 !important; }

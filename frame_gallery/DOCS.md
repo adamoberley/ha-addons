@@ -232,6 +232,25 @@ exposes these over MQTT discovery:
 changed the same setting in the app's options: whichever was changed last wins.
 Collection, Color and Matte go back to the app's options.
 
+### Dashboard example
+
+[`examples/`](https://github.com/adamoberley/ha-addons/tree/main/frame_gallery/examples)
+has three ready-made dashboard views with the same controls: the current piece and its
+details, Next, Favorite and hide, then browsing, matte and schedule.
+
+- **[Gallery](https://github.com/adamoberley/ha-addons/blob/main/frame_gallery/examples/gallery.yaml)**
+  — start here. Home Assistant's own cards only, nothing else to install.
+- **[Studio Lite](https://github.com/adamoberley/ha-addons/blob/main/frame_gallery/examples/studio-lite.yaml)**
+  — a more styled layout. Needs [card-mod](https://github.com/thomasloven/lovelace-card-mod).
+- **[Studio](https://github.com/adamoberley/ha-addons/blob/main/frame_gallery/examples/studio.yaml)**
+  — the full look, with settings in a pop-up. Needs card-mod and
+  [Bubble Card](https://github.com/Clooos/Bubble-Card).
+
+Each file is one view: on a dashboard choose **Edit**, add a view, switch its dialog to
+**Edit in YAML**, paste the file over what is there and save. They need Home Assistant
+2026.10 or later, and use the **Art source** sensor to show only the controls your source
+has. If Home Assistant gave your entities other names, change them in the file.
+
 ## TV-rendered mattes
 
 Set **TV matte** (or the HA Matte select) to a Samsung matte id and the Frame

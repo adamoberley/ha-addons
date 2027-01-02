@@ -1,0 +1,1804 @@
+# REFRAMED Gallery — Studio dashboard view (community-contributed example)
+#
+# card-mod and Bubble Card, with the settings in a pop-up.
+#
+# Requires:
+#   - REFRAMED Gallery 0.11.0 or later, for sensor.reframed_gallery_art_source, with
+#     its MQTT entities in Home Assistant.
+#   - Home Assistant 2026.10 or later, for template visibility conditions.
+#   - card-mod: https://github.com/thomasloven/lovelace-card-mod
+#   - Bubble Card: https://github.com/Clooos/Bubble-Card
+# No helper, script or additional automation is required.
+#
+# Installation: this file is one complete view. Open a dashboard, choose Edit, add a
+# view, switch its dialog to "Edit in YAML" (three-dot menu), replace everything there
+# with this file and save. Check the entity IDs against your installation if Home
+# Assistant assigned different names.
+#
+# The configured art source decides which controls are shown: Reframed has Collection,
+# Color and Show link; ARTIC (Art Institute of Chicago) has all artwork or favorites.
+# When the sensor is missing, unknown or unavailable, the view assumes Reframed.
+# Do not confuse the configured source with the source/credit of the current artwork.
+#
+# Comments may be removed when Home Assistant saves the YAML via the UI.
+#
+# STUDIO — card-mod + Bubble Card. No Mushroom or Layout-card.
+title: Studio
+path: studio-bubble
+icon: ''
+type: panel
+cards:
+  - type: vertical-stack
+    cards:
+      # Artwork and editorial metadata; same responsive layout as Studio Lite.
+      - type: custom:mod-card
+        card_mod:
+          style:
+            .: |
+              ha-card {
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                border-radius: 0;
+                box-sizing: border-box;
+                min-width: 0;
+              }
+              ha-card {
+                width: 100%;
+                max-width: 1800px;
+                margin: 0 auto;
+                padding: clamp(14px, 2.2vw, 36px);
+                container-type: inline-size;
+                container-name: studio-layout;
+              }
+            hui-horizontal-stack-card $: >
+              #root {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) !important;
+                align-items: start !important;
+                gap: 26px !important;
+                --studio-info-height: auto;
+                --studio-description-flex: 0 0 auto;
+                --studio-description-overflow: visible;
+                --studio-description-overscroll: auto;
+                --studio-description-animation: none;
+              }
+
+              #root > * { width: 100% !important; min-width: 0 !important;
+              margin: 0 !important; }
+
+              @container studio-layout (min-width: 1120px) {
+                #root {
+                  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) !important;
+                  gap: 32px !important;
+                  --studio-info-height: 100%;
+                  --studio-description-flex: 1 1 0;
+                  --studio-description-overflow: auto;
+                  --studio-description-overscroll: contain;
+                  --studio-description-animation: gallery-description-fade 1s linear both;
+                }
+                /* The left column alone determines the grid row height. */
+                #root > :nth-child(2) {
+                  contain: size;
+                  align-self: stretch !important;
+                  min-height: 0 !important;
+                }
+                #root > :nth-child(2) > * { height: 100%; min-height: 0; }
+              }
+        card:
+          type: horizontal-stack
+          cards:
+            - type: vertical-stack
+              cards:
+                - type: picture-entity
+                  entity: image.reframed_gallery_current_art_image
+                  show_name: false
+                  show_state: false
+                  aspect_ratio: '16:9'
+                  fit_mode: contain
+                  tap_action:
+                    action: more-info
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border: none !important;
+                        border-radius: 8px !important;
+                        box-shadow: none !important;
+                        overflow: hidden;
+                      }
+                # Desktop/mobile action bars. Settings opens the Bubble Card popup via its hash.
+                - type: vertical-stack
+                  cards:
+                    - type: conditional
+                      conditions:
+                        - condition: screen
+                          media_query: '(min-width: 560px)'
+                      card:
+                        type: custom:bubble-card
+                        card_type: sub-buttons
+                        hide_main_background: true
+                        card_layout: normal
+                        rows: 1
+                        sub_button:
+                          main: []
+                          bottom_layout: inline
+                          bottom:
+                            - name: Settings
+                              buttons_layout: inline
+                              justify_content: start
+                              group:
+                                - name: Settings
+                                  icon: mdi:tune-variant
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: navigate
+                                    navigation_path: '#gallery-studio-settings'
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                            - name: Artwork actions
+                              buttons_layout: inline
+                              justify_content: end
+                              group:
+                                - name: Never show
+                                  icon: mdi:eye-off-outline
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: perform-action
+                                    perform_action: button.press
+                                    target:
+                                      entity_id: button.reframed_gallery_hide_current_art
+                                    confirmation:
+                                      text: >-
+                                        Hide this artwork from future selections
+                                        and show another?
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                                  entity: button.reframed_gallery_hide_current_art
+                                - name: Favorite
+                                  icon: mdi:heart-outline
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: toggle
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                                  entity: switch.reframed_gallery_favorite
+                                - name: Next artwork
+                                  icon: mdi:skip-next
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: perform-action
+                                    perform_action: button.press
+                                    target:
+                                      entity_id: button.reframed_gallery_next
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                                  entity: button.reframed_gallery_next
+                        styles: >
+                          ha-card, :host {
+                            --row-height: 40px !important;
+                            --row-size: 1 !important;
+                            --bubble-sub-button-height: 40px;
+                            --bubble-sub-button-border-radius: 8px;
+                            --bubble-main-background-color: transparent;
+                            --bubble-sub-button-background-color: transparent;
+                            --bubble-border-radius: 8px;
+                          }
+
+                          ha-card, .bubble-container,
+                          .bubble-button-card-container {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            padding: 0 !important;
+                          }
+
+                          .bubble-sub-button-bottom-container {
+                            position: relative !important;
+                            display: flex !important;
+                            flex-direction: row !important;
+                            align-items: center !important;
+                            width: 100% !important;
+                            box-sizing: border-box;
+                            padding: 0 !important;
+                            margin: 0 !important;
+                            gap: 6px !important;
+                          }
+
+                          .bubble-sub-button-group {
+                            display: flex !important;
+                            flex-direction: row !important;
+                            flex-wrap: nowrap !important;
+                            align-items: center !important;
+                            gap: 6px !important;
+                            padding: 0 !important;
+                            margin: 0 !important;
+                          }
+
+                          .bubble-sub-button {
+                            display: flex !important;
+                            flex: 0 0 auto !important;
+                            width: auto !important;
+                            min-width: 40px !important;
+                            height: 40px !important;
+                            min-height: 40px !important;
+                            box-sizing: border-box !important;
+                            padding: 0 10px !important;
+                            border: 0 !important;
+                            box-shadow: none !important;
+                            border-radius: 8px !important;
+                            background-color: transparent !important;
+                            color: var(--primary-text-color) !important;
+                            font-size: 13px !important;
+                            font-weight: 500 !important;
+                            gap: 5px !important;
+                            white-space: nowrap;
+                            transition: background-color 150ms ease-out, opacity 150ms ease-out;
+                          }
+
+                          .bubble-sub-button-icon {
+                            --mdc-icon-size: 17px !important;
+                            flex-shrink: 0;
+                            color: inherit;
+                          }
+
+                          @media (hover: hover) {
+                            .bubble-sub-button:hover {
+                              background-color: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,0.10))) !important;
+                            }
+                          }
+
+                          .bubble-sub-button:active {
+                            background-color: var(--ha-color-fill-neutral-normal-active, rgba(127,127,127,0.18)) !important;
+                          }
+
+                          @media (prefers-reduced-motion: reduce) {
+                            .bubble-sub-button { transition: none; }
+                          }
+
+                          .bubble-sub-button-bottom-container {
+                            justify-content: space-between !important;
+                          }
+
+                          .bubble-sub-button-group {
+                            flex: 0 0 auto !important;
+                            width: auto !important;
+                          }
+
+                          .bubble-sub-button-group:first-child {
+                          margin-inline-end: auto !important; }
+
+                          .bubble-sub-button-2 { opacity: 0.72; }
+
+                          .bubble-sub-button-2:hover,
+                          .bubble-sub-button-2:active {
+                            background-color: transparent !important;
+                            opacity: 1;
+                          }
+
+                          .bubble-sub-button-3 .bubble-sub-button-icon {
+                            color: ${hass.states['switch.reframed_gallery_favorite']?.state === 'on' ? 'var(--error-color)' : 'var(--primary-text-color)'} !important;
+                          }
+
+                          ${card.querySelector('.bubble-sub-button-3
+                          .bubble-sub-button-icon')?.setAttribute('icon',
+                          hass.states['switch.reframed_gallery_favorite']?.state
+                          === 'on' ? 'mdi:heart' : 'mdi:heart-outline') ??
+                          ''}
+
+                          .bubble-sub-button-4 {
+                            background-color: var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal, color-mix(in srgb, var(--primary-color) 20%, transparent))) !important;
+                            color: color-mix(in srgb, var(--ha-color-on-primary-normal, var(--wa-color-brand-on-normal, var(--primary-color))) 65%, var(--primary-text-color)) !important;
+                          }
+
+                          @media (hover: hover) {
+                            .bubble-sub-button-4:hover {
+                              background-color: var(--ha-color-fill-primary-normal-hover, color-mix(in srgb, var(--primary-color) 28%, transparent)) !important;
+                            }
+                          }
+
+                          .bubble-sub-button-4:active {
+                            background-color: var(--ha-color-fill-primary-normal-active, color-mix(in srgb, var(--primary-color) 36%, transparent)) !important;
+                          }
+                    - type: conditional
+                      conditions:
+                        - condition: screen
+                          media_query: 'not all and (min-width: 560px)'
+                      card:
+                        type: custom:bubble-card
+                        card_type: sub-buttons
+                        hide_main_background: true
+                        card_layout: normal
+                        rows: 1
+                        sub_button:
+                          main: []
+                          bottom_layout: inline
+                          bottom:
+                            - name: Settings
+                              buttons_layout: inline
+                              justify_content: start
+                              group:
+                                - name: Settings
+                                  icon: mdi:tune-variant
+                                  show_name: false
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: navigate
+                                    navigation_path: '#gallery-studio-settings'
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                            - name: Artwork actions
+                              buttons_layout: inline
+                              justify_content: end
+                              group:
+                                - name: Hide
+                                  icon: mdi:eye-off-outline
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: perform-action
+                                    perform_action: button.press
+                                    target:
+                                      entity_id: button.reframed_gallery_hide_current_art
+                                    confirmation:
+                                      text: >-
+                                        Hide this artwork from future selections
+                                        and show another?
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                                  entity: button.reframed_gallery_hide_current_art
+                                - name: Favorite
+                                  icon: mdi:heart-outline
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: toggle
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                                  entity: switch.reframed_gallery_favorite
+                                - name: Next
+                                  icon: mdi:skip-next
+                                  show_name: true
+                                  show_icon: true
+                                  show_state: false
+                                  show_background: false
+                                  state_background: false
+                                  fill_width: false
+                                  tap_action:
+                                    action: perform-action
+                                    perform_action: button.press
+                                    target:
+                                      entity_id: button.reframed_gallery_next
+                                  hold_action:
+                                    action: none
+                                  double_tap_action:
+                                    action: none
+                                  entity: button.reframed_gallery_next
+                        styles: >
+                          ha-card, :host {
+                            --row-height: 40px !important;
+                            --row-size: 1 !important;
+                            --bubble-sub-button-height: 40px;
+                            --bubble-sub-button-border-radius: 8px;
+                            --bubble-main-background-color: transparent;
+                            --bubble-sub-button-background-color: transparent;
+                            --bubble-border-radius: 8px;
+                          }
+
+                          ha-card, .bubble-container,
+                          .bubble-button-card-container {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            padding: 0 !important;
+                          }
+
+                          .bubble-sub-button-bottom-container {
+                            position: relative !important;
+                            display: flex !important;
+                            flex-direction: row !important;
+                            align-items: center !important;
+                            width: 100% !important;
+                            box-sizing: border-box;
+                            padding: 0 !important;
+                            margin: 0 !important;
+                            gap: 6px !important;
+                          }
+
+                          .bubble-sub-button-group {
+                            display: flex !important;
+                            flex-direction: row !important;
+                            flex-wrap: nowrap !important;
+                            align-items: center !important;
+                            gap: 6px !important;
+                            padding: 0 !important;
+                            margin: 0 !important;
+                          }
+
+                          .bubble-sub-button {
+                            display: flex !important;
+                            flex: 0 0 auto !important;
+                            width: auto !important;
+                            min-width: 40px !important;
+                            height: 40px !important;
+                            min-height: 40px !important;
+                            box-sizing: border-box !important;
+                            padding: 0 10px !important;
+                            border: 0 !important;
+                            box-shadow: none !important;
+                            border-radius: 8px !important;
+                            background-color: transparent !important;
+                            color: var(--primary-text-color) !important;
+                            font-size: 13px !important;
+                            font-weight: 500 !important;
+                            gap: 5px !important;
+                            white-space: nowrap;
+                            transition: background-color 150ms ease-out, opacity 150ms ease-out;
+                          }
+
+                          .bubble-sub-button-icon {
+                            --mdc-icon-size: 17px !important;
+                            flex-shrink: 0;
+                            color: inherit;
+                          }
+
+                          @media (hover: hover) {
+                            .bubble-sub-button:hover {
+                              background-color: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,0.10))) !important;
+                            }
+                          }
+
+                          .bubble-sub-button:active {
+                            background-color: var(--ha-color-fill-neutral-normal-active, rgba(127,127,127,0.18)) !important;
+                          }
+
+                          @media (prefers-reduced-motion: reduce) {
+                            .bubble-sub-button { transition: none; }
+                          }
+
+                          .bubble-sub-button-bottom-container {
+                            justify-content: space-between !important;
+                          }
+
+                          .bubble-sub-button-group {
+                            flex: 0 0 auto !important;
+                            width: auto !important;
+                          }
+
+                          .bubble-sub-button-group:first-child {
+                          margin-inline-end: auto !important; }
+
+                          .bubble-sub-button-2 { opacity: 0.72; }
+
+                          .bubble-sub-button-2:hover,
+                          .bubble-sub-button-2:active {
+                            background-color: transparent !important;
+                            opacity: 1;
+                          }
+
+                          .bubble-sub-button-3 .bubble-sub-button-icon {
+                            color: ${hass.states['switch.reframed_gallery_favorite']?.state === 'on' ? 'var(--error-color)' : 'var(--primary-text-color)'} !important;
+                          }
+
+                          ${card.querySelector('.bubble-sub-button-3
+                          .bubble-sub-button-icon')?.setAttribute('icon',
+                          hass.states['switch.reframed_gallery_favorite']?.state
+                          === 'on' ? 'mdi:heart' : 'mdi:heart-outline') ??
+                          ''}
+
+                          .bubble-sub-button-4 {
+                            background-color: var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal, color-mix(in srgb, var(--primary-color) 20%, transparent))) !important;
+                            color: color-mix(in srgb, var(--ha-color-on-primary-normal, var(--wa-color-brand-on-normal, var(--primary-color))) 65%, var(--primary-text-color)) !important;
+                          }
+
+                          @media (hover: hover) {
+                            .bubble-sub-button-4:hover {
+                              background-color: var(--ha-color-fill-primary-normal-hover, color-mix(in srgb, var(--primary-color) 28%, transparent)) !important;
+                            }
+                          }
+
+                          .bubble-sub-button-4:active {
+                            background-color: var(--ha-color-fill-primary-normal-active, color-mix(in srgb, var(--primary-color) 36%, transparent)) !important;
+                          }
+
+                          .bubble-sub-button { padding: 0 6px !important;
+                          font-size: 12px !important; gap: 4px !important; }
+
+                          .bubble-sub-button-group,
+                          .bubble-sub-button-bottom-container { gap: 4px
+                          !important; }
+
+                          .bubble-sub-button-1 { padding: 0 !important; }
+
+                          @media (max-width: 350px) {
+                            .bubble-sub-button-2 .bubble-sub-button-name-container,
+                            .bubble-sub-button-3 .bubble-sub-button-name-container { display: none !important; }
+                          }
+            - type: custom:mod-card
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                      min-width: 0;
+                      box-sizing: border-box;
+                      border: none !important;
+                      box-shadow: none !important;
+                      background: transparent !important;
+                    }
+                    hui-vertical-stack-card {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                    }
+                  hui-vertical-stack-card $: |
+                    #root {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                      display: flex !important;
+                      flex-direction: column;
+                    }
+                    #root > :first-child { flex: 0 0 auto; min-width: 0; }
+                    #root > :nth-child(2) {
+                      flex: var(--studio-description-flex, 0 0 auto);
+                      min-height: 0;
+                      min-width: 0;
+                    }
+                    #root > :nth-child(2) > * {
+                      height: var(--studio-info-height, auto);
+                      min-height: 0;
+                    }
+              card:
+                type: vertical-stack
+                cards:
+                  - type: markdown
+                    entity_id: sensor.reframed_gallery_current_art
+                    content: >
+                      {% set artwork = 'sensor.reframed_gallery_current_art'
+                      %}
+
+                      {% set available = has_value(artwork) %}
+
+                      {% set artist = state_attr(artwork, 'artist') %}
+
+                      {% set details = [state_attr(artwork, 'year'),
+                      state_attr(artwork, 'medium'), state_attr(artwork,
+                      'movement')] | reject('none') | reject('equalto', '')
+                      | list %}
+
+                      {% set credit = state_attr(artwork, 'credit') %}
+
+                      {{ '# ' ~ states(artwork) if available else '# No
+                      artwork available' }}
+
+
+                      {{ artist if available and artist else '' }}
+
+
+                      {{ details | join(' · ') if available and details else
+                      '' }}
+
+
+                      {{ '*Source: ' ~ credit ~ '*' if available and credit
+                      else '' }}
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            --ha-card-border-width: 0;
+                          }
+                          ha-markdown { padding: 2px 6px 0 !important; }
+                        ha-markdown $: >
+                          h1 {
+                            font-family: Georgia, "Times New Roman", serif;
+                            font-size: clamp(26px, 2.6vw, 42px);
+                            font-weight: 400;
+                            line-height: 1.15;
+                            letter-spacing: -0.025em;
+                            margin: 0 0 20px;
+                            overflow-wrap: anywhere;
+                          }
+
+                          p {
+                            margin: 0 0 13px;
+                            font-size: 15px;
+                            line-height: 1.6;
+                          }
+
+                          em { color: var(--secondary-text-color);
+                          font-size: 13px; font-style: normal; }
+
+                          hr { border: 0; border-top: 1px solid
+                          var(--divider-color); margin: 22px 0; }
+                  - type: markdown
+                    entity_id: sensor.reframed_gallery_current_art
+                    content: >-
+                      {{ state_attr('sensor.reframed_gallery_current_art',
+                      'description') or '' }}
+                    card_mod:
+                      style:
+                        .: >
+                          {% if not
+                          (has_value('sensor.reframed_gallery_current_art')
+                          and
+                          (state_attr('sensor.reframed_gallery_current_art',
+                          'description') or '') != '') %}
+
+                          :host { display: none !important; }
+
+                          ha-card { display: none !important; }
+
+                          {% endif %}
+
+                          :host { height: var(--studio-info-height, auto);
+                          min-height: 0; }
+
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            margin: 0 6px;
+                            height: var(--studio-info-height, auto);
+                            min-height: 0;
+                            box-sizing: border-box;
+                            display: flex;
+                            flex-direction: column;
+                            border-top: 1px solid var(--divider-color) !important;
+                            border-radius: 0 !important;
+                          }
+
+                          ha-markdown {
+                            display: block;
+                            box-sizing: border-box;
+                            padding: 16px 10px 0 0 !important;
+                            flex: var(--studio-description-flex, 0 0 auto);
+                            min-height: 0;
+                            overflow-y: var(--studio-description-overflow, visible);
+                            overscroll-behavior-y: var(--studio-description-overscroll, auto);
+                            scrollbar-width: thin;
+                            scrollbar-color: var(--divider-color) transparent;
+                          }
+
+
+                          @supports (animation-timeline: scroll(self block))
+                          {
+                            ha-markdown {
+                              animation: var(--studio-description-animation, none);
+                              animation-timeline: scroll(self block);
+                            }
+                            @keyframes gallery-description-fade {
+                              0%, 90% {
+                                -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+                                mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+                              }
+                              100% {
+                                -webkit-mask-image: linear-gradient(to bottom, #000, #000);
+                                mask-image: linear-gradient(to bottom, #000, #000);
+                              }
+                            }
+                          }
+                        ha-markdown $: >-
+                          p { margin: 0 0 14px; font-size: 15px;
+                          line-height: 1.65; }
+
+                          p:last-child { margin-bottom: 0; }
+      # Gallery settings popup — source-aware browse, matte, schedule and specific artwork.
+      # The hash must match the toolbar navigation_path values.
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#gallery-studio-settings'
+        name: Gallery settings
+        icon: mdi:tune-variant
+        popup_style: home-assistant
+        popup_mode: adaptive-dialog
+        width_desktop: 440px
+        close_by_clicking_outside: true
+        show_header: true
+        cards:
+          # Browse — source-aware controls.
+          - type: custom:mod-card
+            card_mod:
+              style:
+                .: |
+                  ha-card {
+                    background: rgba(127,127,127,0.085) !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    border-radius: 13px !important;
+                    box-sizing: border-box;
+                    padding: 16px !important;
+                    margin-bottom: 6px;
+                    min-width: 0;
+                    overflow: visible;
+                  }
+                hui-vertical-stack-card $: |
+                  #root { gap: 12px !important; }
+                  #root > * { min-width: 0; margin: 0 !important; }
+            card:
+              type: vertical-stack
+              cards:
+                - type: markdown
+                  text_only: true
+                  content: '### Browse'
+                  card_mod:
+                    style:
+                      .: |
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          border-radius: 0 !important;
+                          margin: 0 !important;
+                        }
+                        ha-markdown { padding: 0 2px 4px !important; }
+                      ha-markdown $: |
+                        p, h3 {
+                          margin: 0;
+                          font-size: 14px;
+                          font-weight: 600;
+                          color: var(--primary-text-color);
+                          line-height: 1.45;
+                        }
+                - type: markdown
+                  text_only: true
+                  content: >-
+                    Source: {{ 'Art Institute of Chicago' if
+                    is_state('sensor.reframed_gallery_art_source', 'artic')
+                    else 'Reframed' if
+                    is_state('sensor.reframed_gallery_art_source',
+                    'reframed') else 'Reframed (assumed; source sensor unavailable)' }}
+                  card_mod:
+                    style:
+                      .: |
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          border-radius: 0 !important;
+                          margin: 0 !important;
+                        }
+                        ha-markdown { padding: 0 2px !important; }
+                      ha-markdown $: |
+                        p, h3 {
+                          margin: 0;
+                          font-size: 12px;
+                          font-weight: 400;
+                          color: var(--secondary-text-color);
+                          line-height: 1.45;
+                        }
+                - type: conditional
+                  conditions:
+                    - condition: template
+                      value_template: >-
+                        {{ states('sensor.reframed_gallery_art_source') !=
+                        'artic' }}
+                  card:
+                    type: vertical-stack
+                    cards:
+                      - type: custom:bubble-card
+                        card_type: select
+                        entity: select.reframed_gallery_collection
+                        name: Collection
+                        show_name: true
+                        show_state: true
+                        show_icon: false
+                        scrolling_effect: false
+                        styles: >
+                          ha-card, :host {
+                            --row-height: 62px !important;
+                            --row-size: 1 !important;
+                            --bubble-border-radius: 9px;
+                            --bubble-select-border-radius: 9px;
+                            --bubble-select-main-background-color: transparent !important;
+                            --bubble-select-background-color: transparent !important;
+                            --bubble-select-arrow-background-color: transparent;
+                            --bubble-select-list-background-color: var(--card-background-color);
+                            --bubble-select-box-shadow: none;
+                            --bubble-select-list-border-radius: 9px;
+                          }
+
+                          .bubble-select-card,
+                          .bubble-select-card-container,
+
+                          .bubble-select-container {
+                            min-height: 62px !important;
+                            height: 62px !important;
+                            max-height: 62px !important;
+                            box-sizing: border-box !important;
+                            background: transparent !important;
+                          }
+
+                          .bubble-select-card-container {
+                            border: 1px solid var(--divider-color) !important;
+                            border-radius: 9px !important;
+                            box-shadow: none !important;
+                          }
+
+                          .bubble-background { background: transparent
+                          !important; }
+
+                          .bubble-name-container {
+                            display: flex !important;
+                            flex-direction: column !important;
+                            align-items: flex-start !important;
+                            justify-content: center !important;
+                            gap: 5px !important;
+                            min-width: 0 !important;
+                            overflow: hidden;
+                          }
+
+                          .bubble-name {
+                            flex: 0 0 auto;
+                            font-size: 11px !important;
+                            line-height: 1.2 !important;
+                            font-weight: 400 !important;
+                            color: var(--secondary-text-color) !important;
+                          }
+
+
+                          .bubble-state {
+                            flex: 0 0 auto;
+                            max-width: 100%;
+                            line-height: 1.25 !important;
+                            min-width: 0 !important;
+                            overflow: hidden !important;
+                            text-overflow: ellipsis !important;
+                            white-space: nowrap !important;
+                            font-size: 13px !important;
+                            font-weight: 500 !important;
+                            text-transform: capitalize;
+                            opacity: 1 !important;
+                          }
+                        card_layout: normal
+                        rows: 1
+                      - type: custom:bubble-card
+                        card_type: select
+                        entity: select.reframed_gallery_color
+                        name: Color
+                        show_name: true
+                        show_state: true
+                        show_icon: false
+                        scrolling_effect: false
+                        styles: >
+                          ha-card, :host {
+                            --row-height: 62px !important;
+                            --row-size: 1 !important;
+                            --bubble-border-radius: 9px;
+                            --bubble-select-border-radius: 9px;
+                            --bubble-select-main-background-color: transparent !important;
+                            --bubble-select-background-color: transparent !important;
+                            --bubble-select-arrow-background-color: transparent;
+                            --bubble-select-list-background-color: var(--card-background-color);
+                            --bubble-select-box-shadow: none;
+                            --bubble-select-list-border-radius: 9px;
+                          }
+
+                          .bubble-select-card,
+                          .bubble-select-card-container,
+
+                          .bubble-select-container {
+                            min-height: 62px !important;
+                            height: 62px !important;
+                            max-height: 62px !important;
+                            box-sizing: border-box !important;
+                            background: transparent !important;
+                          }
+
+                          .bubble-select-card-container {
+                            border: 1px solid var(--divider-color) !important;
+                            border-radius: 9px !important;
+                            box-shadow: none !important;
+                          }
+
+                          .bubble-background { background: transparent
+                          !important; }
+
+                          .bubble-name-container {
+                            display: flex !important;
+                            flex-direction: column !important;
+                            align-items: flex-start !important;
+                            justify-content: center !important;
+                            gap: 5px !important;
+                            min-width: 0 !important;
+                            overflow: hidden;
+                          }
+
+                          .bubble-name {
+                            flex: 0 0 auto;
+                            font-size: 11px !important;
+                            line-height: 1.2 !important;
+                            font-weight: 400 !important;
+                            color: var(--secondary-text-color) !important;
+                          }
+
+
+                          .bubble-state {
+                            flex: 0 0 auto;
+                            max-width: 100%;
+                            line-height: 1.25 !important;
+                            min-width: 0 !important;
+                            overflow: hidden !important;
+                            text-overflow: ellipsis !important;
+                            white-space: nowrap !important;
+                            font-size: 13px !important;
+                            font-weight: 500 !important;
+                            text-transform: capitalize;
+                            opacity: 1 !important;
+                          }
+                        card_layout: normal
+                        rows: 1
+                - type: conditional
+                  conditions:
+                    - condition: state
+                      entity: sensor.reframed_gallery_art_source
+                      state: artic
+                  card:
+                    type: custom:bubble-card
+                    card_type: sub-buttons
+                    hide_main_background: true
+                    card_layout: normal
+                    rows: 1
+                    sub_button:
+                      main: []
+                      bottom_layout: inline
+                      bottom:
+                        - name: Browse
+                          buttons_layout: inline
+                          justify_content: start
+                          group:
+                            - name: All artwork
+                              sub_button_type: default
+                              icon: mdi:image-multiple-outline
+                              show_name: true
+                              show_icon: true
+                              show_state: false
+                              show_background: false
+                              state_background: false
+                              fill_width: false
+                              tap_action:
+                                action: perform-action
+                                perform_action: select.select_option
+                                target:
+                                  entity_id: select.reframed_gallery_collection
+                                data:
+                                  option: all
+                              hold_action:
+                                action: none
+                              double_tap_action:
+                                action: none
+                              entity: select.reframed_gallery_collection
+                            - name: Favorites
+                              sub_button_type: default
+                              icon: mdi:heart-outline
+                              show_name: true
+                              show_icon: true
+                              show_state: false
+                              show_background: false
+                              state_background: false
+                              fill_width: false
+                              tap_action:
+                                action: perform-action
+                                perform_action: select.select_option
+                                target:
+                                  entity_id: select.reframed_gallery_collection
+                                data:
+                                  option: favorites
+                              hold_action:
+                                action: none
+                              double_tap_action:
+                                action: none
+                              entity: select.reframed_gallery_collection
+                    styles: >
+                      ha-card, :host {
+                        --row-height: 40px !important;
+                        --row-size: 1 !important;
+                        --bubble-sub-button-height: 40px;
+                        --bubble-sub-button-border-radius: 8px;
+                        --bubble-main-background-color: transparent;
+                        --bubble-sub-button-background-color: transparent;
+                        --bubble-border-radius: 8px;
+                      }
+
+                      ha-card, .bubble-container,
+                      .bubble-button-card-container {
+                        background: transparent !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                        padding: 0 !important;
+                      }
+
+                      .bubble-sub-button-bottom-container {
+                        position: relative !important;
+                        display: flex !important;
+                        flex-direction: row !important;
+                        align-items: center !important;
+                        width: 100% !important;
+                        box-sizing: border-box;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        gap: 6px !important;
+                      }
+
+                      .bubble-sub-button-group {
+                        display: flex !important;
+                        flex-direction: row !important;
+                        flex-wrap: nowrap !important;
+                        align-items: center !important;
+                        gap: 6px !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                      }
+
+                      .bubble-sub-button {
+                        display: flex !important;
+                        flex: 0 0 auto !important;
+                        width: auto !important;
+                        min-width: 40px !important;
+                        height: 40px !important;
+                        min-height: 40px !important;
+                        box-sizing: border-box !important;
+                        padding: 0 10px !important;
+                        border: 0 !important;
+                        box-shadow: none !important;
+                        border-radius: 8px !important;
+                        background-color: transparent !important;
+                        color: var(--primary-text-color) !important;
+                        font-size: 13px !important;
+                        font-weight: 500 !important;
+                        gap: 5px !important;
+                        white-space: nowrap;
+                        transition: background-color 150ms ease-out, opacity 150ms ease-out;
+                      }
+
+                      .bubble-sub-button-icon {
+                        --mdc-icon-size: 17px !important;
+                        flex-shrink: 0;
+                        color: inherit;
+                      }
+
+                      @media (hover: hover) {
+                        .bubble-sub-button:hover {
+                          background-color: var(--ha-color-fill-neutral-quiet-hover, var(--wa-color-neutral-fill-quiet, rgba(127,127,127,0.10))) !important;
+                        }
+                      }
+
+                      .bubble-sub-button:active {
+                        background-color: var(--ha-color-fill-neutral-normal-active, rgba(127,127,127,0.18)) !important;
+                      }
+
+                      @media (prefers-reduced-motion: reduce) {
+                        .bubble-sub-button { transition: none; }
+                      }
+
+                      .bubble-sub-button-bottom-container {
+                        justify-content: flex-start !important;
+                      }
+
+                      .bubble-sub-button-1 {
+                        background-color: ${hass.states['select.reframed_gallery_collection']?.state === 'all' ? 'var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal))' : 'transparent'} !important;
+                      }
+
+                      .bubble-sub-button-2 {
+                        background-color: ${hass.states['select.reframed_gallery_collection']?.state === 'favorites' ? 'var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal))' : 'transparent'} !important;
+                      }
+
+                      .bubble-sub-button-1 {
+                        color: ${hass.states['select.reframed_gallery_collection']?.state === 'all' ? 'color-mix(in srgb, var(--ha-color-on-primary-normal, var(--primary-color)) 65%, var(--primary-text-color))' : 'var(--primary-text-color)'} !important;
+                      }
+
+                      .bubble-sub-button-2 {
+                        color: ${hass.states['select.reframed_gallery_collection']?.state === 'favorites' ? 'color-mix(in srgb, var(--ha-color-on-primary-normal, var(--primary-color)) 65%, var(--primary-text-color))' : 'var(--primary-text-color)'} !important;
+                      }
+                - type: conditional
+                  conditions:
+                    - condition: template
+                      value_template: >-
+                        {{ states('sensor.reframed_gallery_art_source') !=
+                        'artic' }}
+                    - condition: template
+                      value_template: >-
+                        {{ is_state('select.reframed_gallery_collection',
+                        'favorites') or not
+                        is_state('select.reframed_gallery_color', 'any') }}
+                  card:
+                    type: markdown
+                    text_only: true
+                    content: >-
+                      {{ 'Color filtering does not apply to favorites.' if
+                      is_state('select.reframed_gallery_collection',
+                      'favorites') else 'If no artwork matches the selected
+                      color, the gallery falls back to any color.' if not
+                      is_state('select.reframed_gallery_color', 'any') else
+                      '' }}
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 0 !important;
+                            margin: 0 !important;
+                          }
+                          ha-markdown { padding: 0 2px !important; }
+                        ha-markdown $: |
+                          p, h3 {
+                            margin: 0;
+                            font-size: 12px;
+                            font-weight: 400;
+                            color: var(--secondary-text-color);
+                            line-height: 1.45;
+                          }
+                - type: conditional
+                  conditions:
+                    - condition: state
+                      entity: sensor.reframed_gallery_art_source
+                      state: artic
+                    - condition: template
+                      value_template: >-
+                        {{ is_state('select.reframed_gallery_collection',
+                        'favorites') }}
+                  card:
+                    type: markdown
+                    text_only: true
+                    content: >-
+                      {{ 'If no favorites are saved, the gallery falls back
+                      to the museum catalogue.' if
+                      is_state('select.reframed_gallery_collection',
+                      'favorites') else '' }}
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 0 !important;
+                            margin: 0 !important;
+                          }
+                          ha-markdown { padding: 0 2px !important; }
+                        ha-markdown $: |
+                          p, h3 {
+                            margin: 0;
+                            font-size: 12px;
+                            font-weight: 400;
+                            color: var(--secondary-text-color);
+                            line-height: 1.45;
+                          }
+          # Appearance — native matte.
+          - type: custom:mod-card
+            card_mod:
+              style:
+                .: |
+                  ha-card {
+                    background: rgba(127,127,127,0.085) !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    border-radius: 13px !important;
+                    box-sizing: border-box;
+                    padding: 16px !important;
+                    margin-bottom: 6px;
+                    min-width: 0;
+                    overflow: visible;
+                  }
+                hui-vertical-stack-card $: |
+                  #root { gap: 12px !important; }
+                  #root > * { min-width: 0; margin: 0 !important; }
+            card:
+              type: vertical-stack
+              cards:
+                - type: markdown
+                  text_only: true
+                  content: '### Appearance'
+                  card_mod:
+                    style:
+                      .: |
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          border-radius: 0 !important;
+                          margin: 0 !important;
+                        }
+                        ha-markdown { padding: 0 2px 4px !important; }
+                      ha-markdown $: |
+                        p, h3 {
+                          margin: 0;
+                          font-size: 14px;
+                          font-weight: 600;
+                          color: var(--primary-text-color);
+                          line-height: 1.45;
+                        }
+                - type: custom:bubble-card
+                  card_type: select
+                  entity: select.reframed_gallery_matte
+                  name: Matte
+                  show_name: true
+                  show_state: true
+                  show_icon: false
+                  scrolling_effect: false
+                  styles: >
+                    ha-card, :host {
+                      --row-height: 62px !important;
+                      --row-size: 1 !important;
+                      --bubble-border-radius: 9px;
+                      --bubble-select-border-radius: 9px;
+                      --bubble-select-main-background-color: transparent !important;
+                      --bubble-select-background-color: transparent !important;
+                      --bubble-select-arrow-background-color: transparent;
+                      --bubble-select-list-background-color: var(--card-background-color);
+                      --bubble-select-box-shadow: none;
+                      --bubble-select-list-border-radius: 9px;
+                    }
+
+                    .bubble-select-card, .bubble-select-card-container,
+
+                    .bubble-select-container {
+                      min-height: 62px !important;
+                      height: 62px !important;
+                      max-height: 62px !important;
+                      box-sizing: border-box !important;
+                      background: transparent !important;
+                    }
+
+                    .bubble-select-card-container {
+                      border: 1px solid var(--divider-color) !important;
+                      border-radius: 9px !important;
+                      box-shadow: none !important;
+                    }
+
+                    .bubble-background { background: transparent !important;
+                    }
+
+                    .bubble-name-container {
+                      display: flex !important;
+                      flex-direction: column !important;
+                      align-items: flex-start !important;
+                      justify-content: center !important;
+                      gap: 5px !important;
+                      min-width: 0 !important;
+                      overflow: hidden;
+                    }
+
+                    .bubble-name {
+                      flex: 0 0 auto;
+                      font-size: 11px !important;
+                      line-height: 1.2 !important;
+                      font-weight: 400 !important;
+                      color: var(--secondary-text-color) !important;
+                    }
+
+
+                    .bubble-state {
+                      flex: 0 0 auto;
+                      max-width: 100%;
+                      line-height: 1.25 !important;
+                      min-width: 0 !important;
+                      overflow: hidden !important;
+                      text-overflow: ellipsis !important;
+                      white-space: nowrap !important;
+                      font-size: 13px !important;
+                      font-weight: 500 !important;
+                      text-transform: capitalize;
+                      opacity: 1 !important;
+                    }
+                  card_layout: normal
+                  rows: 1
+                - type: markdown
+                  text_only: true
+                  content: >-
+                    {{ 'Off uses the gallery’s image fitting settings.' if
+                    is_state('select.reframed_gallery_matte', 'off') else
+                    'Matte is rendered by the TV. Unsupported mattes may
+                    fall back to Off.' }}
+                  card_mod:
+                    style:
+                      .: |
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          border-radius: 0 !important;
+                          margin: 0 !important;
+                        }
+                        ha-markdown { padding: 0 2px !important; }
+                      ha-markdown $: |
+                        p, h3 {
+                          margin: 0;
+                          font-size: 12px;
+                          font-weight: 400;
+                          color: var(--secondary-text-color);
+                          line-height: 1.45;
+                        }
+          # Schedule — daily time / interval.
+          - type: custom:mod-card
+            card_mod:
+              style:
+                .: |
+                  ha-card {
+                    background: rgba(127,127,127,0.085) !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    border-radius: 13px !important;
+                    box-sizing: border-box;
+                    padding: 16px !important;
+                    margin-bottom: 6px;
+                    min-width: 0;
+                    overflow: visible;
+                  }
+                hui-vertical-stack-card $: |
+                  #root { gap: 12px !important; }
+                  #root > * { min-width: 0; margin: 0 !important; }
+            card:
+              type: vertical-stack
+              cards:
+                - type: markdown
+                  text_only: true
+                  content: '### Schedule'
+                  card_mod:
+                    style:
+                      .: |
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          border-radius: 0 !important;
+                          margin: 0 !important;
+                        }
+                        ha-markdown { padding: 0 2px 4px !important; }
+                      ha-markdown $: |
+                        p, h3 {
+                          margin: 0;
+                          font-size: 14px;
+                          font-weight: 600;
+                          color: var(--primary-text-color);
+                          line-height: 1.45;
+                        }
+                - type: entities
+                  show_header_toggle: false
+                  state_color: false
+                  entities:
+                    - entity: text.reframed_gallery_daily_switch_time
+                      name: Daily time
+                      card_mod:
+                        style:
+                          .: >2
+                             :host {
+                              display: block;
+                              min-width: 0;
+                              --ha-input-padding-top: 0px;
+                              --ha-input-padding-bottom: 0px;
+                              --ha-color-form-background: transparent !important;
+                              --ha-color-form-background-hover: transparent !important;
+                              --ha-color-border-neutral-loud: transparent !important;
+                              --mdc-text-field-fill-color: transparent !important;
+                              --mdc-text-field-idle-line-color: transparent !important;
+                              --mdc-text-field-hover-line-color: transparent !important;
+                            }
+
+                            hui-generic-entity-row {
+                              min-height: 60px;
+                              box-sizing: border-box;
+                            }
+
+                            ha-input, ha-textfield {
+                              min-width: 0;
+                              width: 100% !important;
+                            }
+
+                            ha-input::part(wa-base) {
+                              height: 60px !important;
+                              min-height: 60px !important;
+                              border-radius: 8px !important;
+                              background: transparent !important;
+                            }
+
+                            ha-input::part(wa-input) { font-size: 13px
+                            !important; padding-top: 22px !important; }
+                          hui-generic-entity-row $: >
+                            state-badge { display: none !important; }
+
+                            :host { min-width: 0; }
+
+                            .info { min-width: 0; font-size: 13px; color:
+                            var(--secondary-text-color); }
+                          ha-input $: >
+                            wa-input::part(base) {
+                              height: 60px !important;
+                              min-height: 60px !important;
+                              box-sizing: border-box !important;
+                              background: transparent !important;
+                              border-radius: 8px !important;
+                            }
+
+                            wa-input:not(.invalid)::part(base)::after {
+                              background: transparent !important;
+                            }
+
+                            wa-input::part(input) { font-size: 13px
+                            !important; padding-top: 22px !important; }
+                          ha-textfield $: >2
+                             .mdc-text-field {
+                              height: 60px !important;
+                              min-height: 60px !important;
+                              background: transparent !important;
+                              border-radius: 8px !important;
+                            }
+
+                            .mdc-text-field:not(.mdc-text-field--invalid)
+                            .mdc-line-ripple { display: none !important; }
+
+                            .mdc-text-field__input { font-size: 13px
+                            !important; transform: translateY(3px); }
+                    - entity: number.reframed_gallery_change_interval
+                      name: Interval
+                      card_mod:
+                        style:
+                          .: >2
+                             :host {
+                              display: block;
+                              min-width: 0;
+                              --ha-input-padding-top: 0px;
+                              --ha-input-padding-bottom: 0px;
+                              --ha-color-form-background: transparent !important;
+                              --ha-color-form-background-hover: transparent !important;
+                              --ha-color-border-neutral-loud: transparent !important;
+                              --mdc-text-field-fill-color: transparent !important;
+                              --mdc-text-field-idle-line-color: transparent !important;
+                              --mdc-text-field-hover-line-color: transparent !important;
+                            }
+
+                            hui-generic-entity-row {
+                              min-height: 60px;
+                              box-sizing: border-box;
+                            }
+
+                            ha-input::part(wa-base) {
+                              height: 60px !important;
+                              min-height: 60px !important;
+                              border-radius: 8px !important;
+                              background: transparent !important;
+                            }
+
+                            ha-input::part(wa-input) { font-size: 13px
+                            !important; }
+
+                            ha-input, ha-textfield {
+                              min-inline-size: 132px;
+                            }
+                          hui-generic-entity-row $: >
+                            state-badge { display: none !important; }
+
+                            :host { min-width: 0; }
+
+                            .info { min-width: 0; font-size: 13px; color:
+                            var(--secondary-text-color); }
+
+                            .info { margin-inline-start: 0 !important; }
+                          ha-input $: >
+                            wa-input::part(base) {
+                              height: 60px !important;
+                              min-height: 60px !important;
+                              box-sizing: border-box !important;
+                              background: transparent !important;
+                              border-radius: 8px !important;
+                            }
+
+                            wa-input:not(.invalid)::part(base)::after {
+                              background: transparent !important;
+                            }
+
+                            wa-input::part(input) { font-size: 13px
+                            !important; }
+
+                            wa-input::part(end) {
+                              margin-inline-start: 6px !important;
+                            }
+                          ha-textfield $: >2
+                             .mdc-text-field {
+                              height: 60px !important;
+                              min-height: 60px !important;
+                              background: transparent !important;
+                              border-radius: 8px !important;
+                            }
+
+                            .mdc-text-field:not(.mdc-text-field--invalid)
+                            .mdc-line-ripple { display: none !important; }
+
+                            .mdc-text-field__input { font-size: 13px
+                            !important; }
+
+                            .mdc-text-field__affix--suffix {
+                              margin-inline-start: 6px !important;
+                            }
+                  card_mod:
+                    style: >
+                      ha-card {
+                        background: transparent !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                        --ha-card-border-width: 0;
+                        --ha-input-padding-top: 0px;
+                        --ha-input-padding-bottom: 0px;
+                        --ha-color-form-background: transparent !important;
+                        --ha-color-form-background-hover: transparent !important;
+                        --ha-color-border-neutral-loud: transparent !important;
+                        --mdc-text-field-fill-color: transparent !important;
+                        --mdc-text-field-idle-line-color: transparent !important;
+                        --mdc-text-field-hover-line-color: transparent !important;
+                      }
+
+                      .card-content { padding: 0 !important; }
+
+                      #states > * {
+                        box-sizing: border-box;
+                        background: transparent;
+                        margin: 0 0 10px !important;
+                        border: 1px solid var(--divider-color);
+                        border-radius: 9px;
+                        min-height: 62px;
+                        display: block;
+                      }
+
+                      #states > *:last-child { margin-bottom: 0 !important;
+                      }
+
+                      #states > *:focus-within { border-color:
+                      var(--primary-color); }
+                - type: markdown
+                  text_only: true
+                  content: >-
+                    {{ 'Interval is active. Enter a daily time (e.g.
+                    `04:00`) to switch once a day.' if
+                    is_state('text.reframed_gallery_daily_switch_time',
+                    'off') else 'Daily schedule is active. Enter `off` to
+                    use the interval.' }}
+                  card_mod:
+                    style:
+                      .: |
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          border-radius: 0 !important;
+                          margin: 0 !important;
+                        }
+                        ha-markdown { padding: 0 2px !important; }
+                      ha-markdown $: |
+                        p, h3 {
+                          margin: 0;
+                          font-size: 12px;
+                          font-weight: 400;
+                          color: var(--secondary-text-color);
+                          line-height: 1.45;
+                        }
+          # Specific artwork URL — Reframed only.
+          - type: conditional
+            conditions:
+              - condition: template
+                value_template: >-
+                  {{ states('sensor.reframed_gallery_art_source') != 'artic'
+                  }}
+            card:
+              type: custom:mod-card
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      background: rgba(127,127,127,0.085) !important;
+                      border: none !important;
+                      box-shadow: none !important;
+                      border-radius: 13px !important;
+                      box-sizing: border-box;
+                      padding: 16px !important;
+                      min-width: 0;
+                      overflow: visible;
+                    }
+                  hui-vertical-stack-card $: |
+                    #root { gap: 12px !important; }
+                    #root > * { min-width: 0; margin: 0 !important; }
+              card:
+                type: vertical-stack
+                cards:
+                  - type: markdown
+                    text_only: true
+                    content: '### Show a specific artwork'
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 0 !important;
+                            margin: 0 !important;
+                          }
+                          ha-markdown { padding: 0 2px 4px !important; }
+                        ha-markdown $: |
+                          p, h3 {
+                            margin: 0;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: var(--primary-text-color);
+                            line-height: 1.45;
+                          }
+                  - type: entities
+                    show_header_toggle: false
+                    state_color: false
+                    entities:
+                      - entity: text.reframed_gallery_show_link
+                        name: Artwork URL
+                        card_mod:
+                          style:
+                            .: >2
+                               :host {
+                                display: block;
+                                min-width: 0;
+                                --ha-input-padding-top: 0px;
+                                --ha-input-padding-bottom: 0px;
+                                --ha-color-form-background: transparent !important;
+                                --ha-color-form-background-hover: transparent !important;
+                                --ha-color-border-neutral-loud: transparent !important;
+                                --mdc-text-field-fill-color: transparent !important;
+                                --mdc-text-field-idle-line-color: transparent !important;
+                                --mdc-text-field-hover-line-color: transparent !important;
+                              }
+
+                              hui-generic-entity-row {
+                                min-height: 60px;
+                                box-sizing: border-box;
+                              }
+
+                              ha-input, ha-textfield {
+                                min-width: 0;
+                                width: 100% !important;
+                              }
+
+                              ha-input::part(wa-base) {
+                                height: 60px !important;
+                                min-height: 60px !important;
+                                border-radius: 8px !important;
+                                background: transparent !important;
+                              }
+
+                              ha-input::part(wa-input) { font-size: 13px
+                              !important; padding-top: 22px !important; }
+                            hui-generic-entity-row $: >
+                              state-badge { display: none !important; }
+
+                              :host { min-width: 0; }
+
+                              .info { min-width: 0; font-size: 13px; color:
+                              var(--secondary-text-color); }
+                            ha-input $: >
+                              wa-input::part(base) {
+                                height: 60px !important;
+                                min-height: 60px !important;
+                                box-sizing: border-box !important;
+                                background: transparent !important;
+                                border-radius: 8px !important;
+                              }
+
+                              wa-input:not(.invalid)::part(base)::after {
+                                background: transparent !important;
+                              }
+
+                              wa-input::part(input) { font-size: 13px
+                              !important; padding-top: 22px !important; }
+                            ha-textfield $: >2
+                               .mdc-text-field {
+                                height: 60px !important;
+                                min-height: 60px !important;
+                                background: transparent !important;
+                                border-radius: 8px !important;
+                              }
+
+                              .mdc-text-field:not(.mdc-text-field--invalid)
+                              .mdc-line-ripple { display: none !important; }
+
+                              .mdc-text-field__input { font-size: 13px
+                              !important; transform: translateY(3px); }
+                    card_mod:
+                      style: >
+                        ha-card {
+                          background: transparent !important;
+                          border: none !important;
+                          box-shadow: none !important;
+                          --ha-card-border-width: 0;
+                          --ha-input-padding-top: 0px;
+                          --ha-input-padding-bottom: 0px;
+                          --ha-color-form-background: transparent !important;
+                          --ha-color-form-background-hover: transparent !important;
+                          --ha-color-border-neutral-loud: transparent !important;
+                          --mdc-text-field-fill-color: transparent !important;
+                          --mdc-text-field-idle-line-color: transparent !important;
+                          --mdc-text-field-hover-line-color: transparent !important;
+                        }
+
+                        .card-content { padding: 0 !important; }
+
+                        #states > * {
+                          box-sizing: border-box;
+                          background: transparent;
+                          margin: 0 0 10px !important;
+                          border: 1px solid var(--divider-color);
+                          border-radius: 9px;
+                          min-height: 62px;
+                          display: block;
+                        }
+
+                        #states > *:last-child { margin-bottom: 0
+                        !important; }
+
+                        #states > *:focus-within { border-color:
+                        var(--primary-color); }
+                  - type: markdown
+                    text_only: true
+                    content: Paste an artwork URL from Reframed and press Enter.
+                    card_mod:
+                      style:
+                        .: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 0 !important;
+                            margin: 0 !important;
+                          }
+                          ha-markdown { padding: 0 2px !important; }
+                        ha-markdown $: |
+                          p, h3 {
+                            margin: 0;
+                            font-size: 12px;
+                            font-weight: 400;
+                            color: var(--secondary-text-color);
+                            line-height: 1.45;
+                          }
