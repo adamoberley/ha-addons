@@ -1,6 +1,8 @@
 # REFRAMED Gallery — Gallery dashboard view (community-contributed example)
 #
-# Home Assistant native cards only; no custom cards to install.
+# Home Assistant native cards only; no custom cards to install. If card-mod is
+# installed, the button icons take the theme's text color and the settings rows show
+# no icons; without it, Home Assistant's default icons and color are used.
 #
 # Requires:
 #   - REFRAMED Gallery 0.11.0 or later, for sensor.reframed_gallery_art_source, with
@@ -81,6 +83,8 @@ sections:
                 name: Next
                 icon: mdi:skip-next
                 icon_height: 28px
+                card_mod:
+                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
                 tap_action:
                   action: perform-action
                   perform_action: button.press
@@ -94,6 +98,8 @@ sections:
                 icon: mdi:heart
                 color: red
                 icon_height: 28px
+                card_mod:
+                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
                 show_state: true
                 tap_action:
                   action: toggle
@@ -104,6 +110,8 @@ sections:
                 name: Never show
                 icon: mdi:eye-off-outline
                 icon_height: 28px
+                card_mod:
+                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
                 tap_action:
                   action: perform-action
                   perform_action: button.press
@@ -163,12 +171,23 @@ sections:
             entities:
               - entity: select.reframed_gallery_collection
                 name: Collection
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - entity: select.reframed_gallery_color
                 name: Color
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - type: section
                 label: Show a specific artwork
+                card_mod:
+                  style: '.label { margin-inline-start: 0 !important; }'
               - entity: text.reframed_gallery_show_link
                 name: Reframed link
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: 'state-badge { display: none; }'
           - type: markdown
             text_only: true
             content: |
@@ -209,6 +228,8 @@ sections:
                     entity_id: select.reframed_gallery_collection
                   data:
                     option: all
+                card_mod:
+                  style: 'ha-state-icon { display: none; }'
               - type: button
                 name: Favorites
                 icon: mdi:heart-outline
@@ -220,6 +241,8 @@ sections:
                     entity_id: select.reframed_gallery_collection
                   data:
                     option: favorites
+                card_mod:
+                  style: 'ha-state-icon { display: none; }'
           - type: markdown
             text_only: true
             content: >
@@ -241,14 +264,27 @@ sections:
             entities:
               - type: section
                 label: Appearance
+                card_mod:
+                  style: '.label { margin-inline-start: 0 !important; }'
               - entity: select.reframed_gallery_matte
                 name: Matte
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - type: section
                 label: Schedule
+                card_mod:
+                  style: '.label { margin-inline-start: 0 !important; }'
               - entity: text.reframed_gallery_daily_switch_time
                 name: Daily time
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - entity: number.reframed_gallery_change_interval
                 name: Interval
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: 'state-badge { display: none; }'
           - type: markdown
             text_only: true
             content: >
