@@ -12,6 +12,8 @@ MQTT client - so the split is deliberate:
 Intents, highest priority first, when several arrive at once:
   LINK    show the queued reframed.gallery link (the URL rides with the intent)
   NEXT    pick a fresh piece (also what "Never show this" asks for)
+  CHOICE  a collection or color was chosen: pick a fresh piece once the choices
+          settle, so one right after the other changes the art once
   REMAT   re-render the current piece with the new TV matte
   REPUSH  re-send the current image as-is
   RESCHEDULE  only the schedule changed: work out the next slot again
@@ -33,12 +35,15 @@ from sources.reframed import ANY_COLOR, COLORS, ReframedSource, normalize_artwor
 
 log = logging.getLogger("frame-gallery")
 
-LINK, NEXT, REMAT, REPUSH = "link", "next", "remat", "repush"
+LINK, NEXT, CHOICE, REMAT, REPUSH = "link", "next", "choice", "remat", "repush"
 RESCHEDULE = "reschedule"
 FAVORITES = "favorites"             # the collection made of your own favorites
 # A scheduled change that found nothing (source down, every image damaged) is
 # tried again this soon instead of waiting a whole day for the next slot.
 RETRY_SECONDS = 15 * 60
+# How long after the last collection or color choice the art changes: time to open
+# the other list and scroll to something.
+SETTLE_SECONDS = 10.0
 
 
 class Status:
@@ -71,6 +76,7 @@ class Intents:
         self._lock = threading.Lock()
         self._pending: dict[str, object] = {}
         self._wake = threading.Event()
+        self._interrupted = False
 
     def request(self, intent: str, payload=None) -> None:
         with self._lock:
@@ -83,11 +89,36 @@ class Intents:
             self._wake.clear()
             return pending
 
+    def choose(self) -> None:
+        """Ask for a fresh piece once the choices settle; each one starts the
+        wait again."""
+        self.request(CHOICE, time.monotonic() + SETTLE_SECONDS)
+
     def wait(self, timeout: float) -> None:
+        """Sleep until something is asked for or the timeout, then let a choice
+        settle. A matte or schedule set meanwhile waits along with it."""
         self._wake.wait(timeout)
+        while (left := self._settling()) > 0:
+            self._wake.wait(left)
+
+    def _settling(self) -> float:
+        """Seconds the loop should still hold off for a choice. Zero when Next or
+        a link was asked for as well: those act right away."""
+        with self._lock:
+            if self._interrupted or CHOICE not in self._pending \
+                    or NEXT in self._pending or LINK in self._pending:
+                return 0.0
+            left = self._pending[CHOICE] - time.monotonic()
+            if left > 0:
+                self._wake.clear()          # under the lock: no request is missed
+                if self._interrupted:       # a shutdown that landed just before it
+                    return 0.0
+            return left
 
     def interrupt(self) -> None:
-        """Wake the loop without asking for anything (shutdown)."""
+        """Wake the loop without asking for anything (shutdown). No lock: the
+        signal handler runs on the loop's own thread, which may be holding it."""
+        self._interrupted = True
         self._wake.set()
 
 
@@ -214,7 +245,7 @@ class Gallery:
         if self.reframed is not None:
             self.reframed.override = slug
         self.status.update(collection=slug)
-        self.intents.request(NEXT)
+        self.intents.choose()
 
     def set_color(self, name: str) -> bool:
         """Narrow the collection to a colour ("any" = don't), and pick again."""
@@ -224,7 +255,7 @@ class Gallery:
         if self.reframed is not None:
             self.reframed.color_override = color
         self.status.update(color=color)
-        self.intents.request(NEXT)
+        self.intents.choose()
         self._changed()
         return True
 
@@ -277,7 +308,7 @@ class Gallery:
             if LINK in wanted:
                 if self._show_link(str(wanted[LINK] or "")):
                     self._retry_at = None        # a pending retry would replace it
-            elif NEXT in wanted:
+            elif NEXT in wanted or CHOICE in wanted:
                 if self._cycle():
                     self._retry_at = None
             elif REMAT in wanted:
