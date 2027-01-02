@@ -137,7 +137,7 @@ sections:
   # Browse and settings. The configured source, not the current artwork credit, controls visibility.
   - type: grid
     background:
-      color: blue-grey
+      color: grey
       opacity: 20
     cards:
       # Reframed browsing, including fallback when the source sensor is missing.
