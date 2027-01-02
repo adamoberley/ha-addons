@@ -189,7 +189,7 @@ cards:
                               flex: 0 0 17px !important;
                               align-self: center;
                               transform: translateY(-2.5px);
-                              color: inherit;
+                              color: inherit !important;
                             }
 
                             ha-state-icon + span { margin: 0 !important; }
@@ -291,7 +291,7 @@ cards:
                                     flex: 0 0 17px !important;
                                     align-self: center;
                                     transform: translateY(-2.5px);
-                                    color: inherit;
+                                    color: inherit !important;
                                   }
 
                                   ha-state-icon + span { margin: 0
@@ -388,7 +388,7 @@ cards:
                                     flex: 0 0 17px !important;
                                     align-self: center;
                                     transform: translateY(-2.5px);
-                                    color: inherit;
+                                    color: inherit !important;
                                   }
 
                                   ha-state-icon + span { margin: 0
@@ -432,9 +432,6 @@ cards:
 
                                   ha-card { border-color:
                                   var(--divider-color) !important; }
-
-                                  ha-state-icon { color:
-                                  var(--secondary-text-color) !important; }
                       - type: button
                         entity: button.reframed_gallery_next
                         name: Next artwork
@@ -482,7 +479,7 @@ cards:
                               flex: 0 0 17px !important;
                               align-self: center;
                               transform: translateY(-2.5px);
-                              color: inherit;
+                              color: inherit !important;
                             }
 
                             ha-state-icon + span { margin: 0 !important; }
@@ -1004,7 +1001,7 @@ cards:
                                       flex: 0 0 17px !important;
                                       align-self: center;
                                       transform: translateY(-2.5px);
-                                      color: inherit;
+                                      color: inherit !important;
                                     }
 
                                     ha-state-icon + span { margin: 0
@@ -1097,7 +1094,7 @@ cards:
                                       flex: 0 0 17px !important;
                                       align-self: center;
                                       transform: translateY(-2.5px);
-                                      color: inherit;
+                                      color: inherit !important;
                                     }
 
                                     ha-state-icon + span { margin: 0

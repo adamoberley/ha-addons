@@ -94,6 +94,7 @@ sections:
                     entity_id: button.reframed_gallery_next
                 hold_action:
                   action: none
+              # Two versions of the same button: a filled red heart for a favorite, an outline otherwise.
               - type: button
                 entity: switch.reframed_gallery_favorite
                 name: Favorite
@@ -107,6 +108,26 @@ sections:
                   action: toggle
                 hold_action:
                   action: none
+                visibility:
+                  - condition: state
+                    entity: switch.reframed_gallery_favorite
+                    state: 'on'
+              - type: button
+                entity: switch.reframed_gallery_favorite
+                name: Favorite
+                icon: mdi:heart-outline
+                icon_height: 28px
+                card_mod:
+                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
+                show_state: true
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: none
+                visibility:
+                  - condition: state
+                    entity: switch.reframed_gallery_favorite
+                    state_not: 'on'
               - type: button
                 entity: button.reframed_gallery_hide_current_art
                 name: Never show

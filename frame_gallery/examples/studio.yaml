@@ -304,7 +304,7 @@ cards:
                           }
 
                           .bubble-sub-button-3 .bubble-sub-button-icon {
-                            color: ${hass.states['switch.reframed_gallery_favorite']?.state === 'on' ? 'var(--ha-color-on-danger-normal, var(--error-color))' : 'var(--secondary-text-color)'} !important;
+                            color: ${hass.states['switch.reframed_gallery_favorite']?.state === 'on' ? 'var(--error-color)' : 'var(--primary-text-color)'} !important;
                           }
 
                           ${card.querySelector('.bubble-sub-button-3
@@ -522,7 +522,7 @@ cards:
                           }
 
                           .bubble-sub-button-3 .bubble-sub-button-icon {
-                            color: ${hass.states['switch.reframed_gallery_favorite']?.state === 'on' ? 'var(--ha-color-on-danger-normal, var(--error-color))' : 'var(--secondary-text-color)'} !important;
+                            color: ${hass.states['switch.reframed_gallery_favorite']?.state === 'on' ? 'var(--error-color)' : 'var(--primary-text-color)'} !important;
                           }
 
                           ${card.querySelector('.bubble-sub-button-3
@@ -1130,12 +1130,12 @@ cards:
                         background-color: ${hass.states['select.reframed_gallery_collection']?.state === 'favorites' ? 'var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal))' : 'transparent'} !important;
                       }
 
-                      .bubble-sub-button-1 .bubble-sub-button-icon {
-                        color: ${hass.states['select.reframed_gallery_collection']?.state === 'all' ? 'color-mix(in srgb, var(--ha-color-on-primary-normal, var(--primary-color)) 65%, var(--primary-text-color))' : 'var(--secondary-text-color)'} !important;
+                      .bubble-sub-button-1 {
+                        color: ${hass.states['select.reframed_gallery_collection']?.state === 'all' ? 'color-mix(in srgb, var(--ha-color-on-primary-normal, var(--primary-color)) 65%, var(--primary-text-color))' : 'var(--primary-text-color)'} !important;
                       }
 
-                      .bubble-sub-button-2 .bubble-sub-button-icon {
-                        color: ${hass.states['select.reframed_gallery_collection']?.state === 'favorites' ? 'color-mix(in srgb, var(--ha-color-on-primary-normal, var(--primary-color)) 65%, var(--primary-text-color))' : 'var(--secondary-text-color)'} !important;
+                      .bubble-sub-button-2 {
+                        color: ${hass.states['select.reframed_gallery_collection']?.state === 'favorites' ? 'color-mix(in srgb, var(--ha-color-on-primary-normal, var(--primary-color)) 65%, var(--primary-text-color))' : 'var(--primary-text-color)'} !important;
                       }
                 - type: conditional
                   conditions:
