@@ -32,6 +32,8 @@ sections:
   # Artwork preview, metadata, actions and description.
   - type: grid
     column_span: 2
+    # Keeps Browse and Settings stacked beside the artwork when there are three columns.
+    row_span: 8
     cards:
       - type: vertical-stack
         grid_options:
@@ -142,7 +144,7 @@ sections:
         grid_options:
           columns: full
           rows: auto
-  # Browse and settings. The configured source, not the current artwork credit, controls visibility.
+  # Browse. The configured source, not the current artwork credit, controls visibility.
   - type: grid
     background:
       color: grey
@@ -250,15 +252,21 @@ sections:
               back to the museum catalogue.'
                  if is_state('select.reframed_gallery_collection', 'favorites')
                  else 'Browsing the Art Institute of Chicago catalogue.' }}
-      # Common settings for either source. Native TV matte is not simulated in the preview.
+  # Common settings for either source. Native TV matte is not simulated in the preview.
+  # A section of its own, so it sits next to Browse when there are two columns.
+  - type: grid
+    background:
+      color: grey
+      opacity: 20
+    cards:
       - type: vertical-stack
         grid_options:
           columns: full
           rows: auto
         cards:
-          - type: heading
-            heading: Settings
-            heading_style: title
+          - type: markdown
+            text_only: true
+            content: '## Settings'
           - type: entities
             show_header_toggle: false
             entities:
