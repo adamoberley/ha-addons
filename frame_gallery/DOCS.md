@@ -216,7 +216,9 @@ exposes these over MQTT discovery:
 - **Collection** select — switch live between `seasonal`, `weather`, `all` and
   reframed.gallery's collections (except `unveiled`, its nudes, which you can still
   type into the app's Collection option). Your keyword filter applies to all of them.
-- **Color** select — narrow the collection to one color (`any` = off).
+- **Color** select — narrow the collection to one color (`any` = off). The art changes
+  10 seconds after your last Collection or Color choice, so picking both changes it
+  once. Press Next to skip the wait.
 - **Favorite** switch — on while the piece that's showing is a favorite; turn it on or
   off to keep it or let it go.
 - **Change interval** number and **Daily switch time** text — the schedule. The daily

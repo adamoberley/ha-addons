@@ -347,7 +347,7 @@ def test_a_collection_change_switches_the_source_and_picks_again(tmp_path):
     app.set_collection("by-the-sea")
     assert src.override == "by-the-sea"
     assert app.status.get("collection") == "by-the-sea"
-    assert app.intents.take() == {controller_mod.NEXT: None}
+    assert list(app.intents.take()) == [controller_mod.CHOICE]
 
 
 def test_the_collection_shown_is_the_pool_the_piece_came_from(tmp_path):
@@ -569,5 +569,137 @@ def test_a_color_change_switches_the_source_and_picks_again(tmp_path):
     app = make(tmp_path, source=src)
     assert app.set_color("Blue") and src.color_override == "blue"
     assert app.status.get("color") == "blue"
-    assert app.intents.take() == {controller_mod.NEXT: None}
+    assert list(app.intents.take()) == [controller_mod.CHOICE]
     assert not app.set_color("mauve") and app.status.get("color") == "blue"
+    assert app.intents.take() == {}
+
+
+# --- a collection and a color, one change ----------------------------------
+
+class Timeline:
+    """Runs the loop on a fake clock. Each step is (seconds, action), and the
+    loop's own sleeps are what moves the clock and plays the steps. The loop stops
+    when it would sleep past `until`."""
+
+    def __init__(self, app, monkeypatch, steps, until=60.0, work=0.0):
+        self.app, self.now, self.until, self.work = app, 0.0, until, work
+        self.steps = sorted(steps, key=lambda step: step[0])
+        self.changes: list[tuple[float, str]] = []
+        monkeypatch.setattr(controller_mod.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(app.intents._wake, "wait", self._sleep)
+        for name in ("_cycle", "_show_link", "_remat", "_repush"):
+            monkeypatch.setattr(app, name, self._record(name))
+
+    def _record(self, name):
+        def act(*_args):
+            self.changes.append((self.now, name))
+            self._advance(self.now + self.work)
+            return True
+        return act
+
+    def _advance(self, to):
+        while self.steps and self.steps[0][0] <= to:
+            at, action = self.steps.pop(0)
+            self.now = max(self.now, at)
+            action()
+        self.now = to
+
+    def _sleep(self, timeout):
+        wake, end = self.app.intents._wake, self.now + timeout
+        while not wake.is_set():
+            if self.steps and self.steps[0][0] <= end:
+                self._advance(self.steps[0][0])
+            elif end > self.until:
+                self.app.stop.set()
+                return
+            else:
+                self.now = end
+                return
+
+    def run(self):
+        self.app.run()
+        assert self.changes.pop(0) == (0.0, "_cycle")        # the first pass
+        return self.changes
+
+
+SETTLE = controller_mod.SETTLE_SECONDS
+
+
+@pytest.fixture
+def play(tmp_path, monkeypatch):
+    def run(steps, **kw):
+        app = make(tmp_path, source=ReframedSource(), daily_time="",
+                   interval_minutes=kw.pop("interval_minutes", 1440))
+        steps = [(at, lambda name=name, args=args: getattr(app, name)(*args))
+                 for at, name, *args in steps]
+        return Timeline(app, monkeypatch, steps, **kw).run()
+    return run
+
+
+def test_one_choice_changes_the_art_once_it_settles(play):
+    assert play([(10, "set_color", "blue")]) == [(10 + SETTLE, "_cycle")]
+
+
+@pytest.mark.parametrize("first, second", [
+    (("set_collection", "nocturnes-moonlight"), ("set_color", "blue")),
+    (("set_color", "blue"), ("set_collection", "nocturnes-moonlight")),
+])
+def test_a_collection_and_a_color_change_the_art_once(play, first, second):
+    """Counted from the last choice, in either order."""
+    assert play([(10, *first), (16, *second)]) == [(16 + SETTLE, "_cycle")]
+
+
+def test_choices_far_apart_change_the_art_twice(play):
+    assert play([(10, "set_collection", "by-the-sea"), (30, "set_color", "blue")]) == [
+        (10 + SETTLE, "_cycle"), (30 + SETTLE, "_cycle")]
+
+
+@pytest.mark.parametrize("action, change", [
+    (("show_next",), "_cycle"),
+    (("queue_link", "https://www.reframed.gallery/a/b"), "_show_link"),
+])
+def test_next_and_a_link_do_not_wait_and_take_the_choice_with_them(play, action, change):
+    assert play([(10, "set_color", "blue"), (11, *action)]) == [(11, change)]
+    assert play([(10, *action)]) == [(10, change)]
+
+
+@pytest.mark.parametrize("action", [
+    ("set_matte", "modern_polar"), ("set_interval", 90), ("repush",)])
+def test_other_requests_do_not_cut_a_choice_short(play, action):
+    assert play([(10, "set_collection", "by-the-sea"), (11, *action),
+                 (12, "set_color", "blue")]) == [(12 + SETTLE, "_cycle")]
+
+
+def test_a_refused_color_does_not_make_a_choice_wait_longer(play):
+    assert play([(10, "set_color", "blue"), (12, "set_color", "mauve")]) == [
+        (10 + SETTLE, "_cycle")]
+
+
+def test_choices_made_while_the_art_is_changing_make_one_more_change(play):
+    """Each change takes 20 s here; the first pass is over at 20."""
+    assert play([(30, "show_next"), (32, "set_collection", "by-the-sea"),
+                 (49, "set_color", "blue")], work=20, until=120) == [
+        (30, "_cycle"), (49 + SETTLE, "_cycle")]
+
+
+def test_a_choice_just_before_a_scheduled_change_makes_one_change(play):
+    assert play([(3599, "set_color", "blue")], interval_minutes=60, until=3700) == [
+        (3599 + SETTLE, "_cycle")]
+
+
+def test_shutdown_does_not_wait_for_a_choice_or_act_on_it(play):
+    assert play([(10, "set_color", "blue"), (11, "shutdown")]) == []
+
+
+def test_shutdown_can_interrupt_the_loop_while_it_holds_the_lock(tmp_path):
+    """SIGTERM is handled on the loop's own thread, wherever it happens to be."""
+    app = make(tmp_path)
+    app.set_color("blue")
+    clear = app.intents._wake.clear
+
+    def shutdown_then_clear():
+        app.shutdown()
+        clear()
+
+    app.intents._wake.clear = shutdown_then_clear
+    assert app.intents._settling() == 0.0
