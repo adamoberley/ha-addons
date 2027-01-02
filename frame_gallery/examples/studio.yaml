@@ -995,6 +995,7 @@ cards:
                           justify_content: start
                           group:
                             - name: All artwork
+                              sub_button_type: default
                               icon: mdi:image-multiple-outline
                               show_name: true
                               show_icon: true
@@ -1015,6 +1016,7 @@ cards:
                                 action: none
                               entity: select.reframed_gallery_collection
                             - name: Favorites
+                              sub_button_type: default
                               icon: mdi:heart-outline
                               show_name: true
                               show_icon: true

@@ -1002,6 +1002,8 @@ cards:
                                       height: 17px !important;
                                       --mdc-icon-size: 17px !important;
                                       flex: 0 0 17px !important;
+                                      align-self: center;
+                                      transform: translateY(-2.5px);
                                       color: inherit;
                                     }
 
@@ -1091,6 +1093,8 @@ cards:
                                       height: 17px !important;
                                       --mdc-icon-size: 17px !important;
                                       flex: 0 0 17px !important;
+                                      align-self: center;
+                                      transform: translateY(-2.5px);
                                       color: inherit;
                                     }
 
