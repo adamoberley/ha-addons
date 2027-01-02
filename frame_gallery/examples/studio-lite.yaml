@@ -522,7 +522,7 @@ cards:
 
                             ha-card {
                               background: var(--ha-color-fill-primary-normal-resting, var(--wa-color-brand-fill-normal, color-mix(in srgb, var(--primary-color) 20%, transparent))) !important;
-                              color: var(--ha-color-on-primary-normal, var(--wa-color-brand-on-normal, var(--primary-color))) !important;
+                              color: color-mix(in srgb, var(--ha-color-on-primary-normal, var(--wa-color-brand-on-normal, var(--primary-color))) 65%, var(--primary-text-color)) !important;
                             }
 
                             ha-state-icon { color: inherit !important; }
@@ -1040,7 +1040,9 @@ cards:
                                     is_state('select.reframed_gallery_collection',
                                     'all') %}
 
-                                    ha-card { color: var(--primary-color);
+                                    ha-card { color: color-mix(in srgb,
+                                    var(--primary-color) 65%,
+                                    var(--primary-text-color));
                                     background: color-mix(in srgb,
                                     var(--primary-color) 12%, transparent)
                                     !important; }
@@ -1131,7 +1133,9 @@ cards:
                                     is_state('select.reframed_gallery_collection',
                                     'favorites') %}
 
-                                    ha-card { color: var(--primary-color);
+                                    ha-card { color: color-mix(in srgb,
+                                    var(--primary-color) 65%,
+                                    var(--primary-text-color));
                                     background: color-mix(in srgb,
                                     var(--primary-color) 12%, transparent)
                                     !important; }
