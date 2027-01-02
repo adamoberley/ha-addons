@@ -1,8 +1,6 @@
 # REFRAMED Gallery — Gallery dashboard view (community-contributed example)
 #
-# Home Assistant native cards only; no custom cards to install. If card-mod is
-# installed, the button icons take the theme's text color and the settings rows show
-# no icons; without it, Home Assistant's default icons and color are used.
+# Home Assistant native cards only; no custom cards to install.
 #
 # Requires:
 #   - REFRAMED Gallery 0.11.0 or later, for sensor.reframed_gallery_art_source, with
@@ -85,8 +83,7 @@ sections:
                 name: Next
                 icon: mdi:skip-next
                 icon_height: 28px
-                card_mod:
-                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
+                color: var(--primary-text-color)
                 tap_action:
                   action: perform-action
                   perform_action: button.press
@@ -95,15 +92,13 @@ sections:
                 hold_action:
                   action: none
               # Two versions of the same button: a filled red heart for a favorite, an outline otherwise.
+              # The outline one has no entity, or Home Assistant would ignore its color while off.
               - type: button
                 entity: switch.reframed_gallery_favorite
                 name: Favorite
                 icon: mdi:heart
                 color: red
                 icon_height: 28px
-                card_mod:
-                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
-                show_state: true
                 tap_action:
                   action: toggle
                 hold_action:
@@ -113,15 +108,15 @@ sections:
                     entity: switch.reframed_gallery_favorite
                     state: 'on'
               - type: button
-                entity: switch.reframed_gallery_favorite
                 name: Favorite
                 icon: mdi:heart-outline
                 icon_height: 28px
-                card_mod:
-                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
-                show_state: true
+                color: var(--primary-text-color)
                 tap_action:
-                  action: toggle
+                  action: perform-action
+                  perform_action: switch.toggle
+                  target:
+                    entity_id: switch.reframed_gallery_favorite
                 hold_action:
                   action: none
                 visibility:
@@ -133,8 +128,7 @@ sections:
                 name: Never show
                 icon: mdi:eye-off-outline
                 icon_height: 28px
-                card_mod:
-                  style: 'ha-card { --state-icon-color: var(--primary-text-color); }'
+                color: var(--primary-text-color)
                 tap_action:
                   action: perform-action
                   perform_action: button.press
@@ -194,23 +188,12 @@ sections:
             entities:
               - entity: select.reframed_gallery_collection
                 name: Collection
-                card_mod:
-                  style:
-                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - entity: select.reframed_gallery_color
                 name: Color
-                card_mod:
-                  style:
-                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - type: section
                 label: Show a specific artwork
-                card_mod:
-                  style: '.label { margin-inline-start: 0 !important; }'
               - entity: text.reframed_gallery_show_link
                 name: Reframed link
-                card_mod:
-                  style:
-                    hui-generic-entity-row $: 'state-badge { display: none; }'
           - type: markdown
             text_only: true
             content: |
@@ -251,8 +234,6 @@ sections:
                     entity_id: select.reframed_gallery_collection
                   data:
                     option: all
-                card_mod:
-                  style: 'ha-state-icon { display: none; }'
               - type: button
                 name: Favorites
                 icon: mdi:heart-outline
@@ -264,8 +245,6 @@ sections:
                     entity_id: select.reframed_gallery_collection
                   data:
                     option: favorites
-                card_mod:
-                  style: 'ha-state-icon { display: none; }'
           - type: markdown
             text_only: true
             content: >
@@ -293,27 +272,14 @@ sections:
             entities:
               - type: section
                 label: Appearance
-                card_mod:
-                  style: '.label { margin-inline-start: 0 !important; }'
               - entity: select.reframed_gallery_matte
                 name: Matte
-                card_mod:
-                  style:
-                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - type: section
                 label: Schedule
-                card_mod:
-                  style: '.label { margin-inline-start: 0 !important; }'
               - entity: text.reframed_gallery_daily_switch_time
                 name: Daily time
-                card_mod:
-                  style:
-                    hui-generic-entity-row $: 'state-badge { display: none; }'
               - entity: number.reframed_gallery_change_interval
                 name: Interval
-                card_mod:
-                  style:
-                    hui-generic-entity-row $: 'state-badge { display: none; }'
           - type: markdown
             text_only: true
             content: >
