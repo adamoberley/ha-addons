@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import random
+import re
+from dataclasses import replace
 
 import net
 
@@ -19,13 +21,28 @@ log = logging.getLogger("frame-gallery.artic")
 
 BASE = "https://api.artic.edu/api/v1/artworks"
 DEFAULT_IIIF = "https://www.artic.edu/iiif/2"
-IMG_WIDTH = 1920          # IIIF width; matted/scaled to the panel by imaging.py
+# The museum's image server refuses any width it doesn't list, and keeps the larger
+# ones for public-domain works (https://api.artic.edu/docs/#image-sizes). These are
+# the largest of each; imaging.py scales them to the panel.
+PUBLIC_DOMAIN_WIDTH = 1686
+OTHER_WIDTH = 843
 MAX_PAGE = 100            # offset cap (page*limit <= ~10000 per the AIC API)
 FIELDS = ("id,title,artist_title,image_id,is_public_domain,"
           "department_title,classification_titles,term_titles,"
           "date_display,medium_display,style_title,short_description")
 # The AIC asks API clients to identify themselves with a contact.
 HEADERS = {"AIC-User-Agent": "ha-addons (adamoberley@damascus.net)"}
+
+
+def _size(public_domain: bool) -> str:
+    return f"/full/{PUBLIC_DOMAIN_WIDTH if public_domain else OTHER_WIDTH},/"
+
+
+def with_allowed_width(art: Artwork) -> Artwork:
+    """`art` (an Art Institute piece saved earlier, maybe at a width the museum
+    now refuses) with its image address at the width used today."""
+    return replace(art, image_url=re.sub(r"/full/\d+,/", _size(art.public_domain),
+                                         art.image_url))
 
 
 class ArticSource(ArtSource):
@@ -77,13 +94,14 @@ class ArticSource(ArtSource):
                 " ".join(it.get("classification_titles") or []),
                 " ".join(it.get("term_titles") or []),
             ])).lower()
+            public_domain = bool(it.get("is_public_domain"))     # unknown counts as no
             out.append(Artwork(
                 source=self.name,
                 id=str(it.get("id")),
                 title=it.get("title") or "Untitled",
                 artist=it.get("artist_title") or "Unknown",
-                image_url=f"{iiif}/{image_id}/full/{IMG_WIDTH},/0/default.jpg",
-                public_domain=bool(it.get("is_public_domain")),
+                image_url=f"{iiif}/{image_id}{_size(public_domain)}0/default.jpg",
+                public_domain=public_domain,
                 tags=tags,
                 credit="Art Institute of Chicago",
                 year=it.get("date_display") or "",
