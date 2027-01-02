@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import gallery
 import net
-import options as options_mod
 import state as state_mod
 from sources.artic import ArticSource
 from sources.base import Artwork
@@ -78,9 +77,10 @@ def museum(monkeypatch, tmp_path):
     return fake
 
 
-def options(monkeypatch, **raw):
-    monkeypatch.setattr(options_mod, "_load_raw", lambda: {"source": "artic", **raw})
-    return options_mod.load()
+def options(**kw):
+    base = dict(width=3840, height=2160, query="", public_domain_only=False,
+                exclude_keywords=())
+    return SimpleNamespace(**{**base, **kw})
 
 
 def saved(n: int, width: int = 1920, **kw) -> Artwork:
@@ -90,13 +90,13 @@ def saved(n: int, width: int = 1920, **kw) -> Artwork:
     return Artwork(**fields)
 
 
-@pytest.mark.parametrize("resolution", ["3840x2160", "1920x1080"])
+@pytest.mark.parametrize("panel", [(3840, 2160), (1920, 1080)])
 @pytest.mark.parametrize(("public_domain", "width"),
                          [(True, 1686), (False, 843), (None, 843), (MISSING, 843)])
 def test_a_work_downloads_at_a_width_the_museum_serves(
-        museum, monkeypatch, resolution, public_domain, width):
+        museum, panel, public_domain, width):
     museum.add(1, public_domain)
-    opts = options(monkeypatch, resolution=resolution, public_domain_only=False)
+    opts = options(width=panel[0], height=panel[1])
     art, data = gallery.pick(opts, state_mod.History(10), ArticSource())
     assert art is not None and data
     assert museum.images == [f"{IIIF}/img-1/full/{width},/0/default.jpg"]
@@ -104,12 +104,12 @@ def test_a_work_downloads_at_a_width_the_museum_serves(
 
 @pytest.mark.parametrize(("public_domain", "width"), [(True, 1686), (False, 843)])
 def test_a_favorite_saved_with_a_refused_width_still_downloads(
-        museum, monkeypatch, public_domain, width):
+        museum, public_domain, width):
     museum.add(1, public_domain)
     Path(state_mod.STATE_PATH).write_text(
         json.dumps({"favorites": [asdict(saved(1, public_domain=public_domain))]}))
     history = state_mod.History(10)
-    opts = options(monkeypatch, public_domain_only=False)
+    opts = options()
     art, data = gallery.pick(opts, history, FavoritesSource(history))
     assert art is not None and data
     assert museum.images == [f"{IIIF}/img-1/full/{width},/0/default.jpg"]
